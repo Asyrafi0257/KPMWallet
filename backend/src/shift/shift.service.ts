@@ -22,14 +22,14 @@ export class ShiftService {
     starting_cash: number;
   }) {
     const activeShift = await this.shiftRepository.findOne({
-      where: { user: { user_id: data.user_id }, shift_status: 'OPEN' },
+      where: { vendor: { user: { user_id: data.user_id } }, shift_status: 'OPEN' },
     });
     if (activeShift) {
       throw new ConflictException('You already have an active shift');
     }
 
     const shift = this.shiftRepository.create({
-      user: { user_id: data.user_id },
+      vendor: { user: { user_id: data.user_id } },
       date: data.date,
       start_shift: data.start_shift,
       end_shift: data.end_shift,
@@ -57,7 +57,7 @@ export class ShiftService {
     return this.dataSource.transaction(async (manager) => {
       const shiftRepository = manager.getRepository(Shift);
       const shift = await shiftRepository.findOne({
-        where: { user: { user_id: userId }, shift_status: 'OPEN' },
+        where: { vendor: { user: { user_id: userId } }, shift_status: 'OPEN' },
         order: { shift_id: 'DESC' },
         lock: { mode: 'pessimistic_write' },
       });
@@ -107,7 +107,7 @@ export class ShiftService {
 async getCurrentShift(userId: number) {
     return this.shiftRepository.findOne({
         where: {
-            user: { user_id: userId },
+            vendor: { user: { user_id: userId } },
             shift_status: 'OPEN',
         },
         order: {
@@ -118,7 +118,7 @@ async getCurrentShift(userId: number) {
 
   async getShiftHistory(userId: number) {
     return this.shiftRepository.find({
-      where: { user: { user_id: userId }, shift_status: 'CLOSED' },
+      where: { vendor: { user: { user_id: userId } }, shift_status: 'CLOSED' },
       order: { shift_id: 'DESC' },
     });
   }
@@ -142,7 +142,8 @@ async getCurrentShift(userId: number) {
       .getRepository(SalesSummary)
       .createQueryBuilder('sales')
       .innerJoinAndSelect('sales.shift', 'shift')
-      .innerJoin('shift.user', 'user')
+      .innerJoin('shift.vendor', 'vendor')
+      .innerJoin('vendor.user', 'user')
       .where('user.user_id = :userId', { userId })
       .orderBy('sales.sales_id', 'DESC')
       ;
@@ -158,7 +159,8 @@ async getCurrentShift(userId: number) {
         .createQueryBuilder('transaction')
         .select('DISTINCT shift.shift_id', 'shift_id')
         .innerJoin('transaction.shift', 'shift')
-        .innerJoin('shift.user', 'transactionUser')
+        .innerJoin('shift.vendor', 'transactionVendor')
+        .innerJoin('transactionVendor.user', 'transactionUser')
         .where('transactionUser.user_id = :userId', { userId })
         .andWhere(
           '(CAST(transaction.transaction_id AS CHAR) LIKE :search OR transaction.transaction_code LIKE :search)',
@@ -207,7 +209,7 @@ async getCurrentShift(userId: number) {
     }
 
     const allClosedShifts = await this.shiftRepository.find({
-      where: { user: { user_id: userId }, shift_status: 'CLOSED' },
+      where: { vendor: { user: { user_id: userId } }, shift_status: 'CLOSED' },
       order: { shift_id: 'DESC' },
     });
     let shifts = allClosedShifts.filter((shift) => {
@@ -224,7 +226,8 @@ async getCurrentShift(userId: number) {
         .createQueryBuilder('transaction')
         .select('DISTINCT shift.shift_id', 'shift_id')
         .innerJoin('transaction.shift', 'shift')
-        .innerJoin('shift.user', 'user')
+        .innerJoin('shift.vendor', 'vendor')
+        .innerJoin('vendor.user', 'user')
         .where('user.user_id = :userId', { userId })
         .andWhere('shift.shift_status = :closed', { closed: 'CLOSED' })
         .andWhere(

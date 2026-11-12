@@ -2,6 +2,8 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../users/user.entity';
+import { Student } from '../users/student.entity';
+import { Vendor } from '../users/vendor.entity';
 import { EmailService } from '../email/email.service';
 import { OtpVerification } from "../auth/otp-verification.entity";
 import * as bcrypt from 'bcrypt';
@@ -27,6 +29,8 @@ export class AuthService {
     private emailService: EmailService,
 
      private readonly jwtService: JwtService,
+    @InjectRepository(Student) private readonly studentRepository: Repository<Student>,
+    @InjectRepository(Vendor) private readonly vendorRepository: Repository<Vendor>,
   ) {}
 
   async checkLogin(nric: string, role: string) {
@@ -110,6 +114,12 @@ export class AuthService {
 
     await this.userRepository.save(user);
 
+    if (role === 'Student') {
+      await this.studentRepository.save(this.studentRepository.create({ user }));
+    } else {
+      await this.vendorRepository.save(this.vendorRepository.create({ user }));
+    }
+
     return {
       message: 'Account created successfully',
     };
@@ -149,6 +159,10 @@ async login(nric: string, role: string, password: string) {
     payload,
   );
 
+  const profile = user.role === 'Student'
+    ? await this.studentRepository.findOne({ where: { user: { user_id: user.user_id } } })
+    : await this.vendorRepository.findOne({ where: { user: { user_id: user.user_id } } });
+
   // Return token and safe user information
   return {
     success: true,
@@ -161,7 +175,7 @@ async login(nric: string, role: string, password: string) {
       nric: user.nric,
       email: user.email,
       role: user.role,
-      username: user.username,
+      username: profile?.username ?? null,
     },
   };
 }

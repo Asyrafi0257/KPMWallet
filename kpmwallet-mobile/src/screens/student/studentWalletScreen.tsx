@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+﻿import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -109,7 +109,7 @@ export default function StudentWalletScreen() {
         <View style={styles.balanceSection}>
           <Text style={styles.balanceLabel}>Total balance</Text>
           <View style={styles.balanceAmountRow}>
-            <Text style={styles.balanceAmount}>{balanceVisible ? 'RM 0.00' : 'RM ••••'}</Text>
+            <Text style={styles.balanceAmount}>{balanceVisible ? 'RM 0.00' : 'RM ****'}</Text>
             <Pressable
               onPress={() => setBalanceVisible((visible) => !visible)}
               hitSlop={8}
@@ -177,7 +177,7 @@ export default function StudentWalletScreen() {
                 <View style={styles.walletCardBottom}>
                   <View>
                     <Text style={styles.walletBalanceLabel}>Balance</Text>
-                    <Text style={styles.walletBalance}>{balanceVisible ? 'RM 0.00' : 'RM ****'}</Text>
+                    <Text style={styles.walletBalance}>RM 0.00</Text>
                   </View>
                 </View>
                 <View pointerEvents="none" style={styles.cardLayers}>

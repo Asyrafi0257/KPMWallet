@@ -1,14 +1,14 @@
 import { Column, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { User } from './user.entity';
+import { Student } from './student.entity';
 
 @Entity('parents')
 export class Parent {
   @PrimaryGeneratedColumn()
   parent_id: number;
 
-  @OneToOne(() => User, (user) => user.parent, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user: User;
+  @OneToOne(() => Student, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'student_id' })
+  student: Student;
 
   @Column({ nullable: true })
   mother_full_name: string;

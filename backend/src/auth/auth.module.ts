@@ -9,6 +9,8 @@ import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { User } from '../users/user.entity';
 import { OtpVerification } from './otp-verification.entity';
+import { Student } from '../users/student.entity';
+import { Vendor } from '../users/vendor.entity';
 import { EmailModule } from '../email/email.module';
 
 @Module({
@@ -27,7 +29,7 @@ import { EmailModule } from '../email/email.module';
         },
       }),
     }),
-    TypeOrmModule.forFeature([User, OtpVerification]),
+    TypeOrmModule.forFeature([User, Student, Vendor, OtpVerification]),
     EmailModule,
   ],
   controllers: [AuthController],

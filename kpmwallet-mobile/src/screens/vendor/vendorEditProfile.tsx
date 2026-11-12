@@ -31,7 +31,7 @@ type UserProfile = {
   vendor_name?: string;
 };
 
-type FieldKey = 'email' | 'username' | 'nric' | null;
+type FieldKey = 'email' | 'username' | 'nric' | 'vendor_name' | null;
 
 export default function EditProfileScreen() {
   const navigation = useNavigation<any>();
@@ -41,6 +41,7 @@ export default function EditProfileScreen() {
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [nric, setNric] = useState('');
+  const [vendorName, setVendorName] = useState('');
 
   const [profileImage, setProfileImage] = useState<string | null>(null);
 
@@ -65,6 +66,7 @@ export default function EditProfileScreen() {
         setEmail(data.email ?? '');
         setUsername(data.username ?? '');
         setNric(data.nric ?? '');
+        setVendorName(data.vendor_name ?? '');
       } catch (error) {
         console.log('Failed to fetch profile:', error);
         Alert.alert('Error', 'Failed to load profile.');
@@ -139,6 +141,7 @@ export default function EditProfileScreen() {
         email: email.trim(),
         username: username.trim(),
         nric: nric.replace(/-/g, '').trim(),
+        vendor_name: vendorName.trim(),
       });
 
       const updatedUser: UserProfile = response.data.user;
@@ -149,6 +152,7 @@ export default function EditProfileScreen() {
       setEmail(updatedUser.email ?? '');
       setUsername(updatedUser.username ?? '');
       setNric(updatedUser.nric ?? '');
+      setVendorName(updatedUser.vendor_name ?? '');
 
       Alert.alert('Success', 'Your profile has been updated.', [
         {
@@ -199,8 +203,6 @@ export default function EditProfileScreen() {
       </SafeAreaView>
     );
   }
-
-  const vendorName = user.vendor_name || user.role || 'Vendor';
 
   const avatarLetter =
     username.trim().charAt(0).toUpperCase() || 'A';
@@ -390,30 +392,36 @@ export default function EditProfileScreen() {
               <Text style={styles.helperText}>12 digits, without dashes.</Text>
             </View>
 
-            {/* Vendor - read only */}
+            {/* Vendor name */}
             <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>
-              Vendor
+              Vendor information
             </Text>
 
-            <View style={styles.lockedCard}>
-              <View style={styles.lockedIconTile}>
-                <Ionicons
-                  name="storefront-outline"
-                  size={20}
-                  color="#64748b"
+            <View style={styles.fieldContainer}>
+              <Text style={styles.fieldLabel}>Vendor / store name</Text>
+
+              <View style={fieldBox('vendor_name')}>
+                <View style={iconTile('vendor_name')}>
+                  <Ionicons
+                    name="storefront-outline"
+                    size={20}
+                    color={iconColor('vendor_name')}
+                  />
+                </View>
+
+                <TextInput
+                  style={styles.input}
+                  value={vendorName}
+                  onChangeText={setVendorName}
+                  onFocus={() => setFocused('vendor_name')}
+                  onBlur={() => setFocused(null)}
+                  placeholder="Enter your vendor or store name"
+                  placeholderTextColor="#9aa7bd"
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  editable={!saving}
                 />
               </View>
-
-              <View style={styles.lockedTextWrap}>
-                <Text style={styles.lockedValue} numberOfLines={1}>
-                  {vendorName}
-                </Text>
-                <Text style={styles.lockedHint}>
-                  Vendor information cannot be edited.
-                </Text>
-              </View>
-
-              <Ionicons name="lock-closed" size={17} color="#94a3b8" />
             </View>
           </View>
         </ScrollView>

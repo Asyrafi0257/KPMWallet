@@ -6,19 +6,19 @@ import {
     JoinColumn,
 } from 'typeorm';
 
-import { User } from '../users/user.entity';
+import { Vendor } from '../users/vendor.entity';
 
 @Entity('shift')
 export class Shift {
     @PrimaryGeneratedColumn()
     shift_id: number;
 
-    @ManyToOne(() => User)
+    @ManyToOne(() => Vendor)
     @JoinColumn({ 
-        name: 'user_id',
-        referencedColumnName: 'user_id'
+        name: 'vendor_id',
+        referencedColumnName: 'vendor_id'
      })
-    user: User;
+    vendor: Vendor;
 
     @Column({ type: 'date' })
     date: Date;

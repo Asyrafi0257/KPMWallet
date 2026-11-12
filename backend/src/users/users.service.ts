@@ -1,18 +1,12 @@
-
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-} from '@nestjs/common';
-
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Not } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-
 import { User } from './user.entity';
 import { Parent } from './parent.entity';
 import { School } from './school.entity';
+import { Student } from './student.entity';
+import { Vendor } from './vendor.entity';
 
 export class UpdateUserProfileDto {
   email?: string;
@@ -39,174 +33,114 @@ export class UpdateUserProfileDto {
   guardian_email?: string;
   school_name?: string;
   school_address?: string;
+  vendor_name?: string;
 }
 
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(Parent)
-    private readonly parentRepository: Repository<Parent>,
-    @InjectRepository(School)
-    private readonly schoolRepository: Repository<School>,
+    @InjectRepository(User) private readonly userRepository: Repository<User>,
+    @InjectRepository(Student) private readonly studentRepository: Repository<Student>,
+    @InjectRepository(Vendor) private readonly vendorRepository: Repository<Vendor>,
+    @InjectRepository(Parent) private readonly parentRepository: Repository<Parent>,
+    @InjectRepository(School) private readonly schoolRepository: Repository<School>,
   ) {}
 
-  // GET USER PROFILE
   async getUserProfile(userId: number) {
-    const user = await this.userRepository.findOne({
-      where: { user_id: userId },
-      select: {
-        user_id: true,
-        email: true,
-        role: true,
-        nric: true,
-        created_at: true,
-        username: true,
-        address: true,
-        date_of_birth: true,
-        gender: true,
-        nationality: true,
-        class_name: true,
-      },
-    });
+    const user = await this.userRepository.findOne({ where: { user_id: userId } });
+    if (!user) throw new NotFoundException('User not found');
 
-    if (!user) {
-      throw new NotFoundException('User not found');
+    const [student, vendor] = await Promise.all([
+      this.studentRepository.findOne({ where: { user: { user_id: userId } } }),
+      this.vendorRepository.findOne({ where: { user: { user_id: userId } } }),
+    ]);
+    let parent: Parent | null = null;
+    let school: School | null = null;
+    if (student) {
+      [parent, school] = await Promise.all([
+        this.parentRepository.findOne({ where: { student: { student_id: student.student_id } } }),
+        this.schoolRepository.findOne({ where: { student: { student_id: student.student_id } } }),
+      ]);
     }
 
-    const [parent, school] = await Promise.all([
-      this.parentRepository.findOne({ where: { user: { user_id: userId } } }),
-      this.schoolRepository.findOne({ where: { user: { user_id: userId } } }),
-    ]);
-
-    const { parent_id: _parentId, user: _parentUser, ...parentDetails } = parent ?? {};
-    const { school_id: _schoolId, user: _schoolUser, ...schoolDetails } = school ?? {};
-
-    return { ...user, ...parentDetails, ...schoolDetails };
+    const { password: _password, ...safeUser } = user;
+    return {
+      ...safeUser,
+      ...(student ?? {}),
+      ...(vendor ?? {}),
+      ...(parent ? this.parentDetails(parent) : {}),
+      ...(school ? { school_name: school.school_name, school_address: school.school_address } : {}),
+      user_id: user.user_id,
+      role: user.role,
+    };
   }
 
-  // UPDATE USER PROFILE
-  async updateUserProfile(
-    userId: number,
-    dto: UpdateUserProfileDto,
-  ) {
-    const user = await this.userRepository.findOne({
-      where: { user_id: userId },
-    });
+  private parentDetails(parent: Parent) {
+    const { parent_id: _id, student: _student, ...details } = parent;
+    return details;
+  }
 
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
+  async updateUserProfile(userId: number, dto: UpdateUserProfileDto) {
+    const user = await this.userRepository.findOne({ where: { user_id: userId } });
+    if (!user) throw new NotFoundException('User not found');
 
-    // Check duplicate email
     if (dto.email && dto.email !== user.email) {
-      const existingEmail = await this.userRepository.findOne({
-        where: {
-          email: dto.email,
-          user_id: Not(userId),
-        },
-      });
-
-      if (existingEmail) {
-        throw new ConflictException('Email is already in use');
-      }
-
+      const existing = await this.userRepository.findOne({ where: { email: dto.email, user_id: Not(userId) } });
+      if (existing) throw new ConflictException('Email is already in use');
       user.email = dto.email;
     }
-
-    // Check duplicate NRIC
     if (dto.nric && dto.nric !== user.nric) {
-      const existingNric = await this.userRepository.findOne({
-        where: {
-          nric: dto.nric,
-          user_id: Not(userId),
-        },
-      });
-
-      if (existingNric) {
-        throw new ConflictException('NRIC is already in use');
-      }
-
+      const existing = await this.userRepository.findOne({ where: { nric: dto.nric, user_id: Not(userId) } });
+      if (existing) throw new ConflictException('NRIC is already in use');
       user.nric = dto.nric;
     }
 
-    // Update username
-    if (dto.username !== undefined) {
-      user.username = dto.username;
-    }
-
-    if (dto.address !== undefined) user.address = dto.address;
-    if (dto.date_of_birth !== undefined) user.date_of_birth = dto.date_of_birth;
-    if (dto.gender !== undefined) user.gender = dto.gender;
-    if (dto.nationality !== undefined) user.nationality = dto.nationality;
-    if (dto.class_name !== undefined) user.class_name = dto.class_name;
-
-    const parentFields: (keyof UpdateUserProfileDto)[] = [
-      'mother_full_name', 'mother_identification_number', 'mother_phone_number', 'mother_email', 'mother_occupation',
-      'father_full_name', 'father_identification_number', 'father_phone_number', 'father_email', 'father_occupation',
-      'guardian_full_name', 'guardian_relationship', 'guardian_phone_number', 'guardian_email',
-    ];
-    if (parentFields.some((field) => dto[field] !== undefined)) {
-      let parent = await this.parentRepository.findOne({ where: { user: { user_id: userId } } });
-      if (!parent) parent = this.parentRepository.create({ user });
-      for (const field of parentFields) {
-        if (dto[field] !== undefined) (parent as any)[field] = dto[field];
+    if (user.role === 'Student') {
+      const student = await this.studentRepository.findOne({ where: { user: { user_id: userId } } });
+      if (!student) throw new BadRequestException('Student profile is missing');
+      for (const field of ['username', 'address', 'date_of_birth', 'gender', 'nationality', 'class_name'] as const) {
+        if (dto[field] !== undefined) (student as any)[field] = dto[field];
       }
-      await this.parentRepository.save(parent);
-    }
+      await this.studentRepository.save(student);
 
-    if (dto.school_name !== undefined || dto.school_address !== undefined) {
-      let school = await this.schoolRepository.findOne({ where: { user: { user_id: userId } } });
-      if (!school) school = this.schoolRepository.create({ user });
-      if (dto.school_name !== undefined) school.school_name = dto.school_name;
-      if (dto.school_address !== undefined) school.school_address = dto.school_address;
-      await this.schoolRepository.save(school);
+      const parentFields: (keyof UpdateUserProfileDto)[] = [
+        'mother_full_name', 'mother_identification_number', 'mother_phone_number', 'mother_email', 'mother_occupation',
+        'father_full_name', 'father_identification_number', 'father_phone_number', 'father_email', 'father_occupation',
+        'guardian_full_name', 'guardian_relationship', 'guardian_phone_number', 'guardian_email',
+      ];
+      if (parentFields.some((field) => dto[field] !== undefined)) {
+        let parent = await this.parentRepository.findOne({ where: { student: { student_id: student.student_id } } });
+        if (!parent) parent = this.parentRepository.create({ student });
+        for (const field of parentFields) if (dto[field] !== undefined) (parent as any)[field] = dto[field];
+        await this.parentRepository.save(parent);
+      }
+      if (dto.school_name !== undefined || dto.school_address !== undefined) {
+        let school = await this.schoolRepository.findOne({ where: { student: { student_id: student.student_id } } });
+        if (!school) school = this.schoolRepository.create({ student });
+        if (dto.school_name !== undefined) school.school_name = dto.school_name;
+        if (dto.school_address !== undefined) school.school_address = dto.school_address;
+        await this.schoolRepository.save(school);
+      }
+    } else if (user.role === 'Vendor') {
+      // Older accounts may not have a vendor row yet; create it on first save.
+      const vendor = await this.vendorRepository.findOne({ where: { user: { user_id: userId } } })
+        ?? this.vendorRepository.create({ user });
+      if (dto.username !== undefined) vendor.username = dto.username;
+      if (dto.vendor_name !== undefined) vendor.vendor_name = dto.vendor_name;
+      await this.vendorRepository.save(vendor);
     }
 
     await this.userRepository.save(user);
-
-    return {
-      message: 'Profile updated successfully',
-      user: await this.getUserProfile(userId),
-    };
+    return { message: 'Profile updated successfully', user: await this.getUserProfile(userId) };
   }
 
-  // CHANGE PASSWORD WITHOUT OLD PASSWORD
-  async changePassword(
-    userId: number,
-    newPassword: string,
-  ) {
-    if (
-      typeof newPassword !== 'string' ||
-      newPassword.trim().length === 0
-    ) {
-      throw new BadRequestException(
-        'New password is required',
-      );
-    }
-
-    if (newPassword.length < 8) {
-      throw new BadRequestException(
-        'Password must be at least 8 characters',
-      );
-    }
-
-    const user = await this.userRepository.findOne({
-      where: { user_id: userId },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    // Hash the new password before saving
+  async changePassword(userId: number, newPassword: string) {
+    if (typeof newPassword !== 'string' || newPassword.trim().length === 0) throw new BadRequestException('New password is required');
+    if (newPassword.length < 8) throw new BadRequestException('Password must be at least 8 characters');
+    const user = await this.userRepository.findOne({ where: { user_id: userId } });
+    if (!user) throw new NotFoundException('User not found');
     user.password = await bcrypt.hash(newPassword, 10);
-
     await this.userRepository.save(user);
-
-    return {
-      message: 'Password changed successfully',
-    };
+    return { message: 'Password changed successfully' };
   }
 }

@@ -1,7 +1,7 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { LocalizedText as Text } from '../../components/LocalizedText';
-import React, { useEffect, useState } from "react";
-import { View, StyleSheet, Pressable, Keyboard } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { View, StyleSheet, Pressable, Keyboard, TextInput as NativeTextInput } from "react-native";
 import { LocalizedTextInput as TextInput } from '../../components/LocalizedTextInput';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,6 +21,7 @@ export default function VeficationScreen({
     const {nric, role, email} = route.params;
     const [otp, setOtp] = useState("");
     const [loading, setLoading] = useState(false);
+    const otpInputRef = useRef<any>(null);
     // 1. Set masa countdown kepada 5 minit (300 saat)
   const [timeLeft, setTimeLeft] = useState(300);
 
@@ -137,6 +138,7 @@ const handleVerify = async () => {
 
     return (
         <SafeAreaView style={styles.container}>
+            <Pressable style={styles.screen} onPress={Keyboard.dismiss}>
             <View style={styles.header}>
                 <Pressable
                     onPress={() => navigation.goBack()}
@@ -153,36 +155,29 @@ const handleVerify = async () => {
 
             {/* body untuk user masukkan otp  */}
             <View style={styles.containerOtp}>
-                <View style={styles.containOtp}>
-
+                <Pressable style={styles.containOtp} onPress={() => otpInputRef.current?.focus()}>
                 {[0, 1, 2, 3, 4, 5].map((index) => (
-                <TextInput
-                    key={index}
-                    style={styles.otpInput}
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    textAlign="center"
-                    value={otp[index] ?? ""}
-                    onChangeText={(value) => {
-                        const digit = value.replace(/\D/g, "").slice(-1);
-
-                        setOtp((previous) => {
-                            const digits = previous.split("");
-                            digits[index] = digit;
-
-                            const newOtp = digits.join("").slice(0, 6);
-
-                            if (newOtp.length === 6) {
-                            Keyboard.dismiss();
-                            }
-
-                            return newOtp;
-                        });
-                        }}
-                />
-                ))}
-
+                <View key={index} style={styles.otpInput}>
+                    <Text style={styles.otpDigit}>{otp[index] ?? ""}</Text>
                 </View>
+                ))}
+                <NativeTextInput
+                    ref={otpInputRef}
+                    style={styles.hiddenOtpInput}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    value={otp}
+                    onChangeText={(value) => {
+                        const digits = value.replace(/\D/g, "").slice(0, 6);
+                        setOtp(digits);
+                        if (digits.length === 6) Keyboard.dismiss();
+                    }}
+                    autoFocus
+                    caretHidden
+                    contextMenuHidden
+                    accessibilityLabel="6-digit verification code"
+                />
+                </Pressable>
 
                 <View style={styles.containBottom}>
                     <Button
@@ -207,6 +202,7 @@ const handleVerify = async () => {
 
             </View>
 
+            </Pressable>
         </SafeAreaView>
     )
 }
@@ -215,6 +211,9 @@ const styles = StyleSheet.create({
     container: {
         flex:1,
         backgroundColor:"#ffffff"
+    },
+    screen: {
+        flex: 1,
     },
     header:{
         justifyContent:"flex-start",
@@ -257,11 +256,30 @@ const styles = StyleSheet.create({
     width: 44,
     height: 52,
     borderWidth: 1,
-    borderColor: '#000000',
+    borderColor: '#E5E7EB',
     borderRadius: 10,
+    backgroundColor: '#FFFFFF',
     fontSize: 22,
     fontWeight: 'bold',
     color: '#111827',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  otpDigit: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#111827',
+  },
+  hiddenOtpInput: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    opacity: 0,
   },
   containBottom:{
     flexDirection:"column"

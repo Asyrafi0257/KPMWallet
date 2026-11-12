@@ -27,7 +27,7 @@ export class TransactionService {
   async getCurrentShiftSales(userId: number) {
     const shiftRepository = this.dataSource.getRepository(Shift);
     const shift = await shiftRepository.findOne({
-      where: { user: { user_id: userId }, shift_status: 'OPEN' },
+      where: { vendor: { user: { user_id: userId } }, shift_status: 'OPEN' },
       order: { shift_id: 'DESC' },
     });
 
@@ -104,7 +104,8 @@ export class TransactionService {
       .getRepository(Transaction)
       .createQueryBuilder('transaction')
       .innerJoinAndSelect('transaction.shift', 'shift')
-      .innerJoin('shift.user', 'user')
+      .innerJoin('shift.vendor', 'vendor')
+      .innerJoin('vendor.user', 'user')
       .leftJoinAndSelect('transaction.items', 'transactionItem')
       .where('user.user_id = :userId', { userId })
       .andWhere('transaction.created_at >= :from AND transaction.created_at <= :to', { from, to: now })
@@ -191,7 +192,7 @@ export class TransactionService {
 
     return this.dataSource.transaction(async (manager) => {
       const shift = await manager.getRepository(Shift).findOne({
-        where: { user: { user_id: data.userId }, shift_status: 'OPEN' },
+        where: { vendor: { user: { user_id: data.userId } }, shift_status: 'OPEN' },
         order: { shift_id: 'DESC' },
       });
       if (!shift) {

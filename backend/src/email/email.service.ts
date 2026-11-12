@@ -1,77 +1,112 @@
-import { Injectable } from '@nestjs/common';
-import { Resend } from 'resend';
+
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import nodemailer, { Transporter } from 'nodemailer';
 
 @Injectable()
-export class EmailService {
-  private resend = new Resend(process.env.RESEND_API_KEY);
+export class EmailService implements OnModuleInit {
+  private readonly logger = new Logger(EmailService.name);
+  private readonly transporter: Transporter;
+  private readonly from: string;
 
-  async sendRegistrationCode(email: string, code: string) {
-    const { data, error } = await this.resend.emails.send({
-      from: 'KPMWallet <onboarding@resend.dev>',
-      to: email,
-      subject: 'KPMWallet Registration Code',
-      html: `
-        <h2>KPMWallet</h2>
+  constructor(private readonly configService: ConfigService) {
+    const host = this.configService.get<string>('SMTP_HOST');
+    const port = Number(
+      this.configService.get<string>('SMTP_PORT') ?? 587,
+    );
+    const user = this.configService.get<string>('SMTP_USER');
+    const pass = this.configService.get<string>('SMTP_PASS');
+    const secure =
+      this.configService.get<string>('SMTP_SECURE') === 'true';
 
-        <p>Your registration code is:</p>
-
-        <h1>${code}</h1>
-
-        <p>Please keep this code for your registration.</p>
-      `,
-    });
-
-    if (error) {
-      console.error('Resend error:', error);
-      throw new Error('Failed to send email');
+    if (!host || !user || !pass || !port) {
+      throw new Error('SMTP configuration is incomplete');
     }
 
-    console.log('Email sent:', data);
+    this.from =
+      this.configService.get<string>('SMTP_FROM') ?? user;
 
-    return data;
+    this.transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: { user, pass },
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 30000,
+    });
   }
 
+  async onModuleInit() {
+    try {
+      await this.transporter.verify();
+      this.logger.log('SMTP connection verified successfully');
+    } catch (error) {
+      this.logger.error(
+        'SMTP verification failed',
+        error instanceof Error ? error.message : undefined,
+      );
+    }
+  }
 
-async sendPasswordResetOtp(email: string, otp: string) {
-  const { data, error } = await this.resend.emails.send({
-    from: 'KPMWallet <onboarding@resend.dev>',
-    to: email,
-    subject: 'KPMWallet - Password Reset OTP',
-    html: `
-      <div style="font-family: Arial, sans-serif; color: #333;">
+  async sendRegistrationCode(email: string, code: string) {
+    return this.send(
+      email,
+      'KPMWallet Registration Code',
+      `<h2>KPMWallet</h2>
+       <p>Your registration code is:</p>
+       <h1>${code}</h1>
+       <p>This code expires in 5 minutes.</p>`,
+    );
+  }
+
+  async sendPasswordResetOtp(email: string, otp: string) {
+    return this.send(
+      email,
+      'KPMWallet - Password Reset OTP',
+      `<div style="font-family: Arial, sans-serif; color: #333;">
         <h2>KPMWallet</h2>
-
         <p>You requested to reset your password.</p>
-
-        <p>Your OTP verification code is:</p>
-
-        <h1 style="
-          letter-spacing: 8px;
-          color: #4F46E5;
-          font-size: 32px;
-        ">${otp}</h1>
-
-        <p>This OTP will expire in 5 minutes.</p>
-
-        <p>
-          If you did not request a password reset,
-          please ignore this email.
-        </p>
-
-        <p>Thank you,<br />KPMWallet Team</p>
-      </div>
-    `,
-  });
-
-  if (error) {
-    console.error('Resend error:', error);
-    throw new Error('Failed to send password reset OTP');
+        <h1 style="letter-spacing: 8px; color: #4F46E5;">
+          ${otp}
+        </h1>
+        <p>This OTP expires in 5 minutes.</p>
+        <p>If you did not request this, ignore this email.</p>
+       </div>`,
+    );
   }
 
-  console.log('Password reset OTP email sent:', data);
+  private async send(
+    to: string,
+    subject: string,
+    html: string,
+  ) {
+    try {
+      return await this.transporter.sendMail({
+        from: `"KPMWallet" <${this.from}>`,
+        to,
+        subject,
+        html,
+      });
+    } catch (error) {
+      const smtpError = error as {
+        code?: string;
+        responseCode?: number;
+      };
 
-  return data;
-}
+      this.logger.error('Email sending failed', {
+        code: smtpError.code,
+        responseCode: smtpError.responseCode,
+      });
 
-
+      throw new InternalServerErrorException(
+        'Unable to send email. Please try again later.',
+      );
+    }
+  }
 }

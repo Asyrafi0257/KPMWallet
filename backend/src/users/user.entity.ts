@@ -5,8 +5,8 @@ import {
   CreateDateColumn,
   OneToOne,
 } from 'typeorm';
-import { Parent } from './parent.entity';
-import { School } from './school.entity';
+import { Student } from './student.entity';
+import { Vendor } from './vendor.entity';
 
 @Entity('users')
 export class User {
@@ -25,29 +25,11 @@ export class User {
   @Column()
   password: string;
 
-  @Column({ nullable: true })
-  username: string;
+  @OneToOne(() => Student, (student) => student.user)
+  student: Student;
 
-  @Column({ nullable: true })
-  address: string;
-
-  @Column({ type: 'date', nullable: true })
-  date_of_birth: string | null;
-
-  @Column({ nullable: true })
-  gender: string;
-
-  @Column({ nullable: true })
-  nationality: string;
-
-  @Column({ nullable: true })
-  class_name: string;
-
-  @OneToOne(() => Parent, (parent) => parent.user)
-  parent: Parent;
-
-  @OneToOne(() => School, (school) => school.user)
-  school: School;
+  @OneToOne(() => Vendor, (vendor) => vendor.user)
+  vendor: Vendor;
 
   @CreateDateColumn()
   created_at: Date;
