@@ -180,6 +180,46 @@ async login(nric: string, role: string, password: string) {
   };
 }
 
+  async vendorLogin(email: string, password: string) {
+    if (!email?.trim() || !password) {
+      throw new UnauthorizedException('Emel atau kata laluan tidak sah');
+    }
+
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .where('LOWER(user.email) = LOWER(:email)', { email: email.trim() })
+      .andWhere('user.role = :role', { role: 'Vendor' })
+      .getOne();
+
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      throw new UnauthorizedException('Emel atau kata laluan tidak sah');
+    }
+
+    const profile = await this.vendorRepository.findOne({
+      where: { user: { user_id: user.user_id } },
+    });
+
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.user_id,
+      role: user.role,
+    });
+
+    return {
+      success: true,
+      message: 'Login successful',
+      access_token: accessToken,
+      token_type: 'Bearer',
+      expires_in: 3600,
+      user: {
+        user_id: user.user_id,
+        email: user.email,
+        role: user.role,
+        username: profile?.username ?? null,
+        vendor_name: profile?.vendor_name ?? null,
+      },
+    };
+  }
+
 
   
 
@@ -191,7 +231,7 @@ async forgotPassword(
   this.assertSupportedRole(role);
   // 1. Semak akaun user
   const user = await this.userRepository.findOne({
-    where: { nric, role, email },
+    where: role === 'Vendor' ? { role, email } : { nric, role, email },
   });
 
   if (!user) {
@@ -261,11 +301,7 @@ async verifyResetOtp(
   this.assertSupportedRole(role);
   // 1. Cari user berdasarkan maklumat akaun
   const user = await this.userRepository.findOne({
-    where: {
-      nric,
-      role,
-      email,
-    },
+    where: role === 'Vendor' ? { role, email } : { nric, role, email },
   });
 
   if (!user) {
@@ -335,11 +371,7 @@ async resetPassword(
   this.assertSupportedRole(role);
   // 1. Cari akaun user
   const user = await this.userRepository.findOne({
-    where: {
-      nric,
-      role,
-      email,
-    },
+    where: role === 'Vendor' ? { role, email } : { nric, role, email },
   });
 
   if (!user) {

@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import {
   ScrollView,
+  RefreshControl,
   StyleSheet,
 
 
@@ -17,10 +18,9 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { consumeNewCustomerRequest, getVendorItems, setVendorItems, type VendorItem } from './vendorItemsStore';
 import api from '../../services/api';
 
-type Category = 'Food & Drink' | 'Snacks' | 'Stationery';
+type Category = string;
 
-const categories: Array<'All' | Category> = [
-  'All',
+const defaultCategories: Category[] = [
   'Food & Drink',
   'Snacks',
   'Stationery',
@@ -34,7 +34,7 @@ function mapItemFromApi(raw: any): VendorItem {
     Snacks: { icon: 'gift-outline', tint: '#D59B20', background: '#FFF7DF' },
     Stationery: { icon: 'book-outline', tint: '#7663C8', background: '#F0EDFF' },
   };
-  const category = raw.category as Category;
+  const category = String(raw.category ?? '').trim() || 'Food & Drink';
   const visual = visualByCategory[category] ?? visualByCategory['Food & Drink'];
   const name = String(raw.name ?? '');
   const icon = name.toLowerCase().includes('water')
@@ -60,31 +60,32 @@ function mapItemFromApi(raw: any): VendorItem {
 export default function VendorItemScreen() {
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
-  const [activeCategory, setActiveCategory] = useState<(typeof categories)[number]>('All');
+  const [activeCategory, setActiveCategory] = useState('All');
   const [query, setQuery] = useState('');
   const [itemList, setItemList] = useState<VendorItem[]>(getVendorItems);
+  const [refreshing, setRefreshing] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartVisible, setCartVisible] = useState(false);
+
+  const refreshItems = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const response = await api.get('/items');
+      const nextItems = (response.data as any[]).map(mapItemFromApi);
+      setVendorItems(nextItems);
+      setItemList(nextItems);
+    } catch (error) {
+      console.log('Failed to load items:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   useFocusEffect(useCallback(() => {
     if (consumeNewCustomerRequest()) setCart({});
     setItemList(getVendorItems());
-
-    let isActive = true;
-    const loadItems = async () => {
-      try {
-        const response = await api.get('/items');
-        const nextItems = (response.data as any[]).map(mapItemFromApi);
-        setVendorItems(nextItems);
-        if (isActive) setItemList(nextItems);
-      } catch (error) {
-        console.log('Failed to load items:', error);
-      }
-    };
-    loadItems();
-
-    return () => { isActive = false; };
-  }, []));
+    void refreshItems();
+  }, [refreshItems]));
 
   const filteredItems = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -96,6 +97,10 @@ export default function VendorItemScreen() {
     });
   }, [activeCategory, itemList, query]);
 
+  const categories = ['All', ...new Set([
+    ...defaultCategories,
+    ...itemList.map((item) => item.category).filter(Boolean),
+  ])];
   const visibleCategories = activeCategory === 'All'
     ? categories.slice(1)
     : [activeCategory];
@@ -118,6 +123,7 @@ export default function VendorItemScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshItems()} />}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingHorizontal: Math.min(width * 0.055, 24) }]}
         keyboardShouldPersistTaps="handled"
@@ -195,22 +201,22 @@ export default function VendorItemScreen() {
                   </View>
                 )}
                 {categoryItems.map((item, index) => (
-                  <Pressable key={item.id} style={[styles.itemCard, index > 0 && styles.itemCardSpacing]}>
-                    <View style={[styles.itemIcon, { backgroundColor: item.background }]}>
-                        <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={22} color={item.tint} />
+                  <Pressable key={item.id} style={[styles.itemCard, index > 0 && styles.itemCardSpacing, item.stock <= 0 && styles.itemCardInactive]}>
+                    <View style={[styles.itemIcon, { backgroundColor: item.stock <= 0 ? '#E5E7EB' : item.background }]}>
+                        <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={22} color={item.stock <= 0 ? '#9CA3AF' : item.tint} />
                     </View>
                     <View style={styles.itemInfo}>
-                      <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-                      <Text style={styles.itemDetail} numberOfLines={1}>{item.detail}</Text>
+                      <Text style={[styles.itemName, item.stock <= 0 && styles.itemTextInactive]} numberOfLines={1}>{item.name}</Text>
+                      <Text style={[styles.itemDetail, item.stock <= 0 && styles.itemTextInactive]} numberOfLines={1}>{item.detail}</Text>
                       <View style={styles.stockLine}>
-                        <View style={[styles.stockDot, item.stock <= 5 && styles.lowStockDot]} />
-                        <Text style={[styles.stockText, item.stock <= 5 && styles.lowStockText]}>
-                          {item.stock <= 5 ? 'Low stock' : 'In stock'} · {item.stock}
+                        <View style={[styles.stockDot, item.stock <= 0 && styles.outOfStockDot, item.stock > 0 && item.stock <= 5 && styles.lowStockDot]} />
+                        <Text style={[styles.stockText, item.stock <= 0 && styles.outOfStockText, item.stock > 0 && item.stock <= 5 && styles.lowStockText]}>
+                          {item.stock <= 0 ? 'Out of stock' : item.stock <= 5 ? 'Low stock' : 'In stock'} · {item.stock}
                         </Text>
                       </View>
                     </View>
                     <View style={styles.itemRight}>
-                      <Text style={styles.itemPrice}>{formatPrice(item.price)}</Text>
+                      <Text style={[styles.itemPrice, item.stock <= 0 && styles.itemTextInactive]}>{formatPrice(item.price)}</Text>
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Add ${item.name} to cart`}
@@ -330,6 +336,7 @@ const styles = StyleSheet.create({
   groupHeading: { marginBottom: 9, flexDirection: 'row', alignItems: 'center', gap: 8 },
   groupTitle: { color: '#61718A', fontSize: 13, fontWeight: '700' },
   itemCard: { minHeight: 91, padding: 13, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 17, borderWidth: 1, borderColor: '#EDF0F5' },
+  itemCardInactive: { backgroundColor: '#F3F4F6', borderColor: '#E5E7EB' },
   itemCardSpacing: { marginTop: 9 },
   itemIcon: { width: 50, height: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   itemInfo: { flex: 1, marginLeft: 12, minWidth: 0 },
@@ -338,8 +345,11 @@ const styles = StyleSheet.create({
   stockLine: { marginTop: 7, flexDirection: 'row', alignItems: 'center', gap: 5 },
   stockDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#35B779' },
   lowStockDot: { backgroundColor: '#EAA13B' },
+  outOfStockDot: { backgroundColor: '#9CA3AF' },
   stockText: { color: '#74839A', fontSize: 10, fontWeight: '500' },
   lowStockText: { color: '#C78322' },
+  outOfStockText: { color: '#6B7280' },
+  itemTextInactive: { color: '#9CA3AF' },
   itemRight: { alignItems: 'flex-end', justifyContent: 'space-between', alignSelf: 'stretch', paddingVertical: 2, marginLeft: 8 },
   itemPrice: { color: '#1D2D48', fontSize: 13, fontWeight: '700' },
   addToCartButton: { width: 30, height: 30, borderRadius: 10, backgroundColor: '#1769E0', alignItems: 'center', justifyContent: 'center' },

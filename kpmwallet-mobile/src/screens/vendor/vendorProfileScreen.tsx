@@ -17,9 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as SecureStore from 'expo-secure-store';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18n, { changeAppLanguage } from '../../i18n';
-import api from '../../services/api';
+import api, { resolveApiImageUrl } from '../../services/api';
 import { Button } from '../../components';
 import {
   useFocusEffect,
@@ -157,13 +156,9 @@ export default function Screen() {
       const fetchProfile = async () => {
         try {
           const response = await api.get('/users/me');
-          const savedImage = await AsyncStorage.getItem(
-            `profile_image_uri_${response.data.user_id}`,
-          );
-
           if (isActive) {
             setUser(response.data);
-            setProfileImage(savedImage);
+            setProfileImage(resolveApiImageUrl(response.data.profile_image_url));
           }
         } catch (error) {
           console.log('Failed to fetch profile:', error);

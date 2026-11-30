@@ -4,7 +4,7 @@ export type VendorItem = {
   detail: string;
   price: number;
   stock: number;
-  category: 'Food & Drink' | 'Snacks' | 'Stationery';
+  category: string;
   icon: string;
   tint: string;
   background: string;

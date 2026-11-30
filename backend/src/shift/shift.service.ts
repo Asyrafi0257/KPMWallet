@@ -4,6 +4,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Shift } from './shift.entity';
 import { Transaction } from '../transaction/transaction.entity';
 import { SalesSummary } from '../transaction/sales-summary.entity';
+import { Vendor } from '../users/vendor.entity';
 
 
 @Injectable()
@@ -21,15 +22,20 @@ export class ShiftService {
     end_shift: string;
     starting_cash: number;
   }) {
+    const vendor = await this.dataSource.getRepository(Vendor).findOne({
+      where: { user: { user_id: data.user_id } },
+    });
+    if (!vendor) throw new NotFoundException('Vendor profile is missing');
+
     const activeShift = await this.shiftRepository.findOne({
-      where: { vendor: { user: { user_id: data.user_id } }, shift_status: 'OPEN' },
+      where: { vendor: { vendor_id: vendor.vendor_id }, shift_status: 'OPEN' },
     });
     if (activeShift) {
       throw new ConflictException('You already have an active shift');
     }
 
     const shift = this.shiftRepository.create({
-      vendor: { user: { user_id: data.user_id } },
+      vendor,
       date: data.date,
       start_shift: data.start_shift,
       end_shift: data.end_shift,

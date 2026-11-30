@@ -134,6 +134,25 @@ export class UsersService {
     return { message: 'Profile updated successfully', user: await this.getUserProfile(userId) };
   }
 
+  async updateProfileImage(userId: number, profileImageUrl: string) {
+    const user = await this.userRepository.findOne({ where: { user_id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role === 'Student') {
+      const student = await this.studentRepository.findOne({ where: { user: { user_id: userId } } });
+      if (!student) throw new BadRequestException('Student profile is missing');
+      student.profile_image_url = profileImageUrl;
+      await this.studentRepository.save(student);
+    } else if (user.role === 'Vendor') {
+      const vendor = await this.vendorRepository.findOne({ where: { user: { user_id: userId } } })
+        ?? this.vendorRepository.create({ user });
+      vendor.profile_image_url = profileImageUrl;
+      await this.vendorRepository.save(vendor);
+    } else {
+      throw new BadRequestException('Profile images are only supported for students and vendors');
+    }
+    return { profile_image_url: profileImageUrl };
+  }
+
   async changePassword(userId: number, newPassword: string) {
     if (typeof newPassword !== 'string' || newPassword.trim().length === 0) throw new BadRequestException('New password is required');
     if (newPassword.length < 8) throw new BadRequestException('Password must be at least 8 characters');

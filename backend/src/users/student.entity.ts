@@ -27,4 +27,7 @@ export class Student {
 
   @Column({ nullable: true })
   class_name: string;
+
+  @Column({ nullable: true })
+  profile_image_url: string;
 }

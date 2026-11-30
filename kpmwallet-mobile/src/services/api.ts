@@ -7,12 +7,18 @@ import navigationRef from '../navigation/navigationRef';
 let handlingExpiredSession = false;
 
 const api = axios.create({
-  baseURL: 'http://192.168.0.9:3000',
+  baseURL: 'http://172.20.10.3:3000',
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+export const resolveApiImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
+  return `${api.defaults.baseURL?.replace(/\/$/, '')}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
+};
 
 // Attach JWT automatically to API requests
 api.interceptors.request.use(

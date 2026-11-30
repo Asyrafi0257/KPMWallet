@@ -188,12 +188,10 @@ export default function VendorSetShiftScreen() {
 
                 //bahagian sini if form semua diisi
                 const response = await api.post("/shift", {
-                    user_id: 1,
                     date: formatDateForDB(shiftDate),
                     start_shift: startShift ? `${startShift}:00`: null,
                     end_shift: endShift ? `${endShift}:00`: null,
                     starting_cash: Number(startingCash),
-                    shift_status: "OPEN",
                 });
 
                 const result = response.data;

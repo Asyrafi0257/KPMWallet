@@ -17,10 +17,9 @@ import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 
-import api from '../../services/api';
+import api, { resolveApiImageUrl } from '../../services/api';
 
 type UserProfile = {
   user_id: number;
@@ -29,6 +28,7 @@ type UserProfile = {
   nric: string;
   role: string;
   vendor_name?: string;
+  profile_image_url?: string | null;
 };
 
 type FieldKey = 'email' | 'username' | 'nric' | 'vendor_name' | null;
@@ -44,6 +44,7 @@ export default function EditProfileScreen() {
   const [vendorName, setVendorName] = useState('');
 
   const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [profileImageMimeType, setProfileImageMimeType] = useState('image/jpeg');
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -59,10 +60,8 @@ export default function EditProfileScreen() {
 
         const data: UserProfile = response.data;
 
-        const savedImage = await AsyncStorage.getItem(`profile_image_uri_${data.user_id}`);
-
         setUser(data);
-        setProfileImage(savedImage);
+        setProfileImage(resolveApiImageUrl(data.profile_image_url));
         setEmail(data.email ?? '');
         setUsername(data.username ?? '');
         setNric(data.nric ?? '');
@@ -101,6 +100,7 @@ export default function EditProfileScreen() {
 
       if (!result.canceled && result.assets.length > 0) {
         setProfileImage(result.assets[0].uri);
+        setProfileImageMimeType(result.assets[0].mimeType || 'image/jpeg');
       }
     } catch (error) {
       console.log('Image picker error:', error);
@@ -126,14 +126,6 @@ export default function EditProfileScreen() {
       return;
     }
 
-    if (!/^\d{12}$/.test(nric.replace(/-/g, '').trim())) {
-      Alert.alert(
-        'Invalid NRIC',
-        'Please enter a valid 12-digit NRIC.',
-      );
-      return;
-    }
-
     try {
       setSaving(true);
 
@@ -145,8 +137,13 @@ export default function EditProfileScreen() {
       });
 
       const updatedUser: UserProfile = response.data.user;
-      if (profileImage) {
-        await AsyncStorage.setItem(`profile_image_uri_${updatedUser.user_id}`, profileImage);
+      if (profileImage?.startsWith('file://')) {
+        const form = new FormData();
+        const extension = profileImageMimeType === 'image/png' ? 'png' : profileImageMimeType === 'image/webp' ? 'webp' : 'jpg';
+        form.append('image', { uri: profileImage, name: `profile.${extension}`, type: profileImageMimeType } as any);
+        const uploaded = await api.post('/users/me/profile-image', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+        updatedUser.profile_image_url = uploaded.data.profile_image_url;
+        setProfileImage(resolveApiImageUrl(updatedUser.profile_image_url));
       }
       setUser(updatedUser);
       setEmail(updatedUser.email ?? '');
@@ -384,12 +381,9 @@ export default function EditProfileScreen() {
                   placeholder="Enter your NRIC"
                   placeholderTextColor="#9aa7bd"
                   keyboardType="number-pad"
-                  maxLength={12}
                   editable={!saving}
                 />
               </View>
-
-              <Text style={styles.helperText}>12 digits, without dashes.</Text>
             </View>
 
             {/* Vendor name */}

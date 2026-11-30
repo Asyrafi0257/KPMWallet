@@ -128,7 +128,6 @@ export default function StudentHomeScreen() {
         <Text style={styles.subtitle}>Your student account at a glance</Text>
 
         <View style={styles.welcomeCard}>
-          <View style={styles.avatar}><Ionicons name="school-outline" size={25} color="#FFFFFF" /></View>
           <View style={styles.welcomeText}>
             <Text style={styles.welcomeEyebrow}>WELCOME BACK</Text>
             <Text style={styles.studentName} numberOfLines={1}>{profile?.username || 'Student'}</Text>
@@ -164,7 +163,6 @@ const styles = StyleSheet.create({
   pageTitle: { color: '#17233F', fontSize: 30, fontWeight: '700', textAlign: 'left' },
   subtitle: { color: '#7D879B', fontSize: 14, marginTop: 4, marginBottom: 20 },
   welcomeCard: { backgroundColor: '#3159C9', borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  avatar: { width: 50, height: 50, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginRight: 13 },
   welcomeText: { flex: 1 },
   welcomeEyebrow: { color: '#DCE6FF', fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
   studentName: { color: '#FFFFFF', fontSize: 19, fontWeight: '700', marginTop: 3 },

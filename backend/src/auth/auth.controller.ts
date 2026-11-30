@@ -45,6 +45,14 @@ export class AuthController {
   return this.authService.login(nric, role, password);
 }
 
+  @Post('vendor-login')
+  vendorLogin(
+    @Body('email') email: string,
+    @Body('password') password: string,
+  ) {
+    return this.authService.vendorLogin(email, password);
+  }
+
 @Post('forgot-password')
   forgotPassword(
     @Body('nric')

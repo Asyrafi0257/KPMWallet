@@ -15,4 +15,7 @@ export class Vendor {
 
   @Column({ nullable: true })
   vendor_name: string;
+
+  @Column({ nullable: true })
+  profile_image_url: string;
 }

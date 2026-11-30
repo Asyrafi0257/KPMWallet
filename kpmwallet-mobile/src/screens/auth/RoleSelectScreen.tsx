@@ -298,6 +298,7 @@ export default function RoleSelectScreen({ navigation }: Props) {
 
             <View style={styles.passwordWrapper}>
               <Input
+                key={showPassword ? 'password-visible' : 'password-hidden'}
                 label="Password"
                 placeholder="Enter your password"
                 value={password}
@@ -311,6 +312,9 @@ export default function RoleSelectScreen({ navigation }: Props) {
                 onPress={() => setShowPassword((prev) => !prev)}
                 style={styles.eyeBtn}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                accessibilityState={{ selected: showPassword }}
               >
                 <Ionicons
                   name={
@@ -513,8 +517,11 @@ const styles = StyleSheet.create({
   },
   eyeBtn: {
     position: 'absolute',
-    right: 14,
-    bottom: 21,
+    right: 8,
+    bottom: 15,
+    zIndex: 1,
+    elevation: 1,
+    padding: 8,
   },
   inputPass: {
     marginBottom: 8,

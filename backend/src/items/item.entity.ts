@@ -16,11 +16,8 @@ export class Item {
   @Column({ type: 'varchar', length: 160, nullable: true })
   description: string | null;
 
-  @Column({
-    type: 'enum',
-    enum: ['Food & Drink', 'Snacks', 'Stationery'],
-  })
-  category: 'Food & Drink' | 'Snacks' | 'Stationery';
+  @Column({ type: 'varchar', length: 100, default: '' })
+  category: string;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalNumberTransformer })
   price: number;
@@ -30,4 +27,7 @@ export class Item {
 
   @Column({ default: true })
   is_active: boolean;
+
+  @Column({ default: false })
+  is_deleted: boolean;
 }

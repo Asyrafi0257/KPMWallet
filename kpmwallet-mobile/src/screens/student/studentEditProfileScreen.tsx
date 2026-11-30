@@ -4,15 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
-import api from '../../services/api';
+import api, { resolveApiImageUrl } from '../../services/api';
 
 type Profile = {
   user_id: number; username?: string; email: string; nric: string; address?: string; date_of_birth?: string;
   gender?: string; nationality?: string; class_name?: string;
+  profile_image_url?: string | null;
 };
 
 export default function StudentEditProfileScreen() {
@@ -27,6 +27,7 @@ export default function StudentEditProfileScreen() {
   const [nationality, setNationality] = useState('');
   const [className, setClassName] = useState('');
   const [image, setImage] = useState<string | null>(null);
+  const [imageMimeType, setImageMimeType] = useState('image/jpeg');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [draftDate, setDraftDate] = useState(new Date(2008, 0, 1));
   const [showGenderPicker, setShowGenderPicker] = useState(false);
@@ -38,7 +39,7 @@ export default function StudentEditProfileScreen() {
       setUser(data); setName(data.username || ''); setEmail(data.email || ''); setNric(data.nric || '');
       setAddress(data.address || ''); setDateOfBirth(data.date_of_birth || ''); setGender(data.gender || ''); setNationality(data.nationality || '');
       setClassName(data.class_name || '');
-      setImage(await AsyncStorage.getItem(`profile_image_uri_${data.user_id}`));
+      setImage(resolveApiImageUrl(data.profile_image_url));
     }).catch(() => Alert.alert('Error', 'Failed to load profile.')).finally(() => setLoading(false));
   }, []);
 
@@ -46,7 +47,10 @@ export default function StudentEditProfileScreen() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) return Alert.alert('Permission required', 'Please allow access to your photo library.');
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
-    if (!result.canceled) setImage(result.assets[0].uri);
+    if (!result.canceled) {
+      setImage(result.assets[0].uri);
+      setImageMimeType(result.assets[0].mimeType || 'image/jpeg');
+    }
   };
 
   const save = async () => {
@@ -58,7 +62,14 @@ export default function StudentEditProfileScreen() {
         address: address.trim(), date_of_birth: dateOfBirth || null, gender, nationality: nationality.trim(), class_name: className.trim(),
       });
       const updated = data.user as Profile;
-      if (image) await AsyncStorage.setItem(`profile_image_uri_${updated.user_id}`, image);
+      if (image?.startsWith('file://')) {
+        const form = new FormData();
+        const extension = imageMimeType === 'image/png' ? 'png' : imageMimeType === 'image/webp' ? 'webp' : 'jpg';
+        form.append('image', { uri: image, name: `profile.${extension}`, type: imageMimeType } as any);
+        const uploaded = await api.post('/users/me/profile-image', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+        updated.profile_image_url = uploaded.data.profile_image_url;
+        setImage(resolveApiImageUrl(updated.profile_image_url));
+      }
       setUser(updated);
       Alert.alert('Success', 'Your profile has been updated.', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } catch (error: any) {

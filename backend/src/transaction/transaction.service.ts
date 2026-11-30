@@ -86,12 +86,16 @@ export class TransactionService {
 
   async getTransactionHistory(
     userId: number,
-    period: 'today' | 'week' | 'month',
+    period: 'today' | 'week' | 'month' | 'all',
     search = '',
   ) {
     const now = new Date();
     const from = new Date(now);
-    from.setHours(0, 0, 0, 0);
+    if (period === 'all') {
+      from.setTime(0);
+    } else {
+      from.setHours(0, 0, 0, 0);
+    }
 
     if (period === 'week') {
       const daysSinceMonday = (from.getDay() + 6) % 7;
@@ -239,7 +243,10 @@ export class TransactionService {
       });
       const savedTransaction = await manager.getRepository(Transaction).save(transaction);
 
-      for (const line of lines) line.product.stock -= line.quantity;
+      for (const line of lines) {
+        line.product.stock -= line.quantity;
+        line.product.is_active = line.product.stock > 0;
+      }
       await manager.getRepository(Item).save(lines.map((line) => line.product));
 
       const transactionLines = lines.map((line) => manager.getRepository(TransactionItem).create({

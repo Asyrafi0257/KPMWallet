@@ -36,8 +36,8 @@ export class TransactionController {
     @Query('period') period = 'today',
     @Query('search') search = '',
   ) {
-    if (period !== 'today' && period !== 'week' && period !== 'month') {
-      throw new BadRequestException('Period must be today, week, or month');
+    if (period !== 'today' && period !== 'week' && period !== 'month' && period !== 'all') {
+      throw new BadRequestException('Period must be today, week, month, or all');
     }
     return this.transactionService.getTransactionHistory(
       req.user.userId,

@@ -5,10 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as SecureStore from 'expo-secure-store';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
-import api from '../../services/api';
+import api, { resolveApiImageUrl } from '../../services/api';
 import type { StudentStackParamList } from '../../navigation/studentNavigator';
 
 type Profile = {
@@ -16,6 +15,7 @@ type Profile = {
   mother_full_name?: string; father_full_name?: string;
   guardian_full_name?: string; guardian_relationship?: string;
   school_name?: string; school_address?: string;
+  profile_image_url?: string | null;
 };
 
 export default function StudentProfileScreen() {
@@ -27,9 +27,8 @@ export default function StudentProfileScreen() {
   useFocusEffect(useCallback(() => {
     let active = true;
     setLoading(true);
-    api.get('/users/me').then(async ({ data }) => {
-      const savedImage = await AsyncStorage.getItem(`profile_image_uri_${data.user_id}`);
-      if (active) { setProfile(data); setImage(savedImage); }
+    api.get('/users/me').then(({ data }) => {
+      if (active) { setProfile(data); setImage(resolveApiImageUrl(data.profile_image_url)); }
     }).catch(() => {
       if (active) Alert.alert('Error', 'Failed to load profile.');
     }).finally(() => { if (active) setLoading(false); });

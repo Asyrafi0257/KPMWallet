@@ -4,12 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as MediaLibrary from 'expo-media-library';
 import * as Print from 'expo-print';
 import * as FileSystem from 'expo-file-system/legacy';
 import QRCode from 'qrcode';
 import { captureRef } from 'react-native-view-shot';
-import api from '../../services/api';
+import api, { resolveApiImageUrl } from '../../services/api';
+import { saveImageToGallery } from '../../services/saveImageToGallery';
 
 type StudentProfile = {
   user_id?: number;
@@ -50,7 +50,6 @@ export default function StudentDigitalIdScreen() {
   const [printing, setPrinting] = useState(false);
   const [walletQrValue, setWalletQrValue] = useState(DEFAULT_WALLET_QR);
   const cardRef = useRef<View>(null);
-  const [, requestMediaPermission] = MediaLibrary.usePermissions({ writeOnly: true, granularPermissions: ['photo'] });
 
   const loadProfile = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -60,8 +59,7 @@ export default function StudentDigitalIdScreen() {
       setWalletQrValue(latestWalletQr || DEFAULT_WALLET_QR);
       const { data } = await api.get('/users/me');
       setProfile(data);
-      const savedPhoto = data.user_id ? await AsyncStorage.getItem(`profile_image_uri_${data.user_id}`) : null;
-      setPhoto(savedPhoto);
+      setPhoto(resolveApiImageUrl(data.profile_image_url));
     } catch {
       if (!isRefresh) setProfile(null);
     } finally {
@@ -80,13 +78,12 @@ export default function StudentDigitalIdScreen() {
     if (!cardRef.current) return;
     setSaving(true);
     try {
-      const permission = await requestMediaPermission();
-      if (!permission.granted) {
+      const imageUri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      const saved = await saveImageToGallery(imageUri);
+      if (!saved) {
         Alert.alert('Permission required', 'Allow photo access to save your Digital ID to the gallery.');
         return;
       }
-      const imageUri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
-      await MediaLibrary.Asset.create(imageUri);
       Alert.alert('Saved', 'Your Digital ID has been saved to your phone gallery.');
     } catch {
       Alert.alert('Unable to save', 'Please try saving your Digital ID again.');
@@ -106,9 +103,12 @@ export default function StudentDigitalIdScreen() {
       const schoolName = profile?.school_name?.trim() || 'School name';
       const className = profile?.class_name?.trim() || 'Not set';
       let photoData = '';
-      if (photo?.startsWith('file://')) {
-        const base64 = await FileSystem.readAsStringAsync(photo, { encoding: FileSystem.EncodingType.Base64 });
-        const extension = photo.toLowerCase().split('?')[0].split('.').pop();
+      if (photo) {
+        const extension = photo.toLowerCase().split('?')[0].split('.').pop() || 'jpg';
+        const localPhoto = photo.startsWith('file://')
+          ? photo
+          : (await FileSystem.downloadAsync(photo, `${FileSystem.cacheDirectory}digital-id-profile-image-${Date.now()}.${extension}`)).uri;
+        const base64 = await FileSystem.readAsStringAsync(localPhoto, { encoding: FileSystem.EncodingType.Base64 });
         const mimeType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
         photoData = `data:${mimeType};base64,${base64}`;
       }

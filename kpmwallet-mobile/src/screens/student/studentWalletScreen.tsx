@@ -4,9 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as MediaLibrary from 'expo-media-library';
 import { captureRef } from 'react-native-view-shot';
 import QRCode from 'qrcode';
+import { saveImageToGallery } from '../../services/saveImageToGallery';
 
 const wallets = [
   { key: 'aid', qrValue: 'KPMWALLET:AID', title: 'Wallet Bantuan', subtitle: 'School assistance', colors: ['#3159C9', '#5279E7'] as const },
@@ -43,7 +43,6 @@ export default function StudentWalletScreen() {
   const carouselRef = useRef<ScrollView>(null);
   const qrSaveRef = useRef<View>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
-  const [, requestMediaPermission] = MediaLibrary.usePermissions({ writeOnly: true, granularPermissions: ['photo'] });
 
   const updateCurrentWallet = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const page = Math.round(event.nativeEvent.contentOffset.x / event.nativeEvent.layoutMeasurement.width);
@@ -68,13 +67,12 @@ export default function StudentWalletScreen() {
     if (!qrSaveRef.current || !selectedWallet) return;
     setSavingQr(true);
     try {
-      const permission = await requestMediaPermission();
-      if (!permission.granted) {
+      const imageUri = await captureRef(qrSaveRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      const saved = await saveImageToGallery(imageUri);
+      if (!saved) {
         Alert.alert('Permission required', 'Allow photo access to save this wallet QR to your gallery.');
         return;
       }
-      const imageUri = await captureRef(qrSaveRef, { format: 'png', quality: 1, result: 'tmpfile' });
-      await MediaLibrary.Asset.create(imageUri);
       Alert.alert('Saved', `${selectedWallet.title} QR has been saved to your phone gallery.`);
     } catch {
       Alert.alert('Unable to save', 'Please try saving this wallet QR again.');
