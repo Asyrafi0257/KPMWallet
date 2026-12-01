@@ -147,7 +147,8 @@ export default function StudentEditProfileScreen() {
               mode="date"
               display="spinner"
               maximumDate={new Date()}
-              onChange={(_, selectedDate) => { if (selectedDate) setDraftDate(selectedDate); }}
+              onValueChange={(_, selectedDate) => { setDraftDate(selectedDate); }}
+              onDismiss={() => setShowDatePicker(false)}
               style={styles.datePicker}
             />
             <View style={styles.dateActions}>

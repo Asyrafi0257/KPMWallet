@@ -8,6 +8,7 @@ import { ConfigModule } from '@nestjs/config';
 import { ShiftModule } from './shift/shift.module';
 import { TransactionModule } from './transaction/transaction.module';
 import { ItemsModule } from './items/items.module';
+import { SettlementModule } from './settlement/settlement.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { ItemsModule } from './items/items.module';
     ShiftModule, 
     TransactionModule,
     ItemsModule,
+    SettlementModule,
   ],
   controllers: [AppController],
   providers: [AppService],

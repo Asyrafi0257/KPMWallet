@@ -34,6 +34,7 @@ export class UpdateUserProfileDto {
   school_name?: string;
   school_address?: string;
   vendor_name?: string;
+  phone_number?: string;
 }
 
 @Injectable()
@@ -46,14 +47,46 @@ export class UsersService {
     @InjectRepository(School) private readonly schoolRepository: Repository<School>,
   ) {}
 
+  private readonly defaultNotificationPreferences = {
+    pendingVerifications: true,
+    helpCentreTickets: true,
+    flaggedWithdrawals: true,
+    bapDistributionCompletion: true,
+  };
+
+  async getNotificationPreferences(userId: number) {
+    const user = await this.userRepository.findOne({ where: { user_id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    return { preferences: { ...this.defaultNotificationPreferences, ...(user.notification_preferences ?? {}) } };
+  }
+
+  async updateNotificationPreferences(userId: number, preferences: Record<string, boolean>) {
+    const keys = Object.keys(this.defaultNotificationPreferences);
+    if (!preferences || typeof preferences !== 'object' || Array.isArray(preferences)
+      || keys.some((key) => typeof preferences[key] !== 'boolean')) {
+      throw new BadRequestException('All notification preferences must be boolean values');
+    }
+    const user = await this.userRepository.findOne({ where: { user_id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    user.notification_preferences = Object.fromEntries(keys.map((key) => [key, preferences[key]]));
+    await this.userRepository.save(user);
+    return { preferences: user.notification_preferences };
+  }
+
   async getUserProfile(userId: number) {
     const user = await this.userRepository.findOne({ where: { user_id: userId } });
     if (!user) throw new NotFoundException('User not found');
 
-    const [student, vendor] = await Promise.all([
+    const [student, foundVendor] = await Promise.all([
       this.studentRepository.findOne({ where: { user: { user_id: userId } } }),
       this.vendorRepository.findOne({ where: { user: { user_id: userId } } }),
     ]);
+    let vendor = foundVendor;
+    if (user.role === 'Vendor') {
+      if (!vendor) vendor = this.vendorRepository.create({ user, email: user.email });
+      else if (!vendor.email) vendor.email = user.email;
+      if (!vendor.vendor_id || !foundVendor?.email) await this.vendorRepository.save(vendor);
+    }
     let parent: Parent | null = null;
     let school: School | null = null;
     if (student) {
@@ -127,6 +160,9 @@ export class UsersService {
         ?? this.vendorRepository.create({ user });
       if (dto.username !== undefined) vendor.username = dto.username;
       if (dto.vendor_name !== undefined) vendor.vendor_name = dto.vendor_name;
+      if (dto.email !== undefined) vendor.email = user.email;
+      if (dto.phone_number !== undefined) vendor.phone_number = dto.phone_number.trim() || null;
+      if (dto.school_name !== undefined) vendor.school_name = dto.school_name.trim() || null;
       await this.vendorRepository.save(vendor);
     }
 

@@ -16,6 +16,15 @@ export class Vendor {
   @Column({ nullable: true })
   vendor_name: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  email: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  phone_number: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  school_name: string | null;
+
   @Column({ nullable: true })
   profile_image_url: string;
 }

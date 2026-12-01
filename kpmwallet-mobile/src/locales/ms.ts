@@ -21,7 +21,7 @@ const ms = {
   history: 'Sejarah',
   logout: 'Log Keluar',
   'Session expired': 'Sesi tamat tempoh',
-  'Your session has expired. Please log in again.': 'Sesi anda telah tamat tempoh. Sila log masuk semula.',
+  'Your session has expired. Please log in again to continue using the app.': 'Sesi anda telah tamat tempoh. Sila log masuk semula untuk terus menggunakan aplikasi.',
   today: 'Hari Ini',
   thisWeek: 'Minggu Ini',
   thisMonth: 'Bulan Ini',

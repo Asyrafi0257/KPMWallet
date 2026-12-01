@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Shift } from './shift.entity';
 import { Transaction } from '../transaction/transaction.entity';
 import { SalesSummary } from '../transaction/sales-summary.entity';
@@ -108,6 +108,57 @@ export class ShiftService {
   }
 
   //kita nak ambil current shift
+
+  async getShifts(userId: number) {
+    const shifts = await this.shiftRepository.find({
+      where: { vendor: { user: { user_id: userId } } },
+      order: { shift_id: 'DESC' },
+    });
+    if (shifts.length === 0) return [];
+
+    const shiftIds = shifts.map((shift) => shift.shift_id);
+    const [transactions, summaries] = await Promise.all([
+      this.dataSource.getRepository(Transaction).find({ where: { shift: { shift_id: In(shiftIds) } }, relations: { shift: true } }),
+      this.dataSource.getRepository(SalesSummary).find({ where: { shift: { shift_id: In(shiftIds) } }, relations: { shift: true } }),
+    ]);
+    const transactionsByShift = new Map<number, Transaction[]>();
+    transactions.forEach((transaction) => {
+      const id = transaction.shift.shift_id;
+      transactionsByShift.set(id, [...(transactionsByShift.get(id) ?? []), transaction]);
+    });
+    const summaryByShift = new Map(summaries.map((summary) => [summary.shift.shift_id, summary]));
+
+    return shifts.map((shift) => {
+      const summary = summaryByShift.get(shift.shift_id);
+      const shiftTransactions = transactionsByShift.get(shift.shift_id) ?? [];
+      const cashSales = shiftTransactions.reduce((sum, transaction) => sum + (transaction.payment === 'Cash' ? Number(transaction.amount) : 0), 0);
+      const qrSales = shiftTransactions.reduce((sum, transaction) => sum + (transaction.payment === 'QR' ? Number(transaction.amount) : 0), 0);
+      const startingCash = Number(shift.starting_cash);
+      const expectedCash = startingCash + cashSales;
+      return {
+        ...shift,
+        sales_summary: summary ? {
+          starting_cash: Number(summary.starting_cash),
+          cash_sales: Number(summary.cash_sales),
+          qr_sales: Number(summary.qr_sales),
+          total_sales: Number(summary.total_sales),
+          expected_cash: Number(summary.expected_cash),
+          closing_cash: Number(summary.closing_cash),
+          discrepancy: Number(summary.discrepancy),
+          transaction_count: Number(summary.transaction_count),
+        } : {
+          starting_cash: startingCash,
+          cash_sales: cashSales,
+          qr_sales: qrSales,
+          total_sales: cashSales + qrSales,
+          expected_cash: expectedCash,
+          closing_cash: shift.closing_cash == null ? null : Number(shift.closing_cash),
+          discrepancy: shift.closing_cash == null ? null : Number(shift.closing_cash) - expectedCash,
+          transaction_count: shiftTransactions.length,
+        },
+      };
+    });
+  }
   
 
 async getCurrentShift(userId: number) {

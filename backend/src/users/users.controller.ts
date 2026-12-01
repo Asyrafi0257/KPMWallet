@@ -49,6 +49,21 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('me/notification-preferences')
+  getMyNotificationPreferences(@Req() req: Request & { user: { userId: number } }) {
+    return this.usersService.getNotificationPreferences(req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('me/notification-preferences')
+  updateMyNotificationPreferences(
+    @Body() body: { preferences: Record<string, boolean> },
+    @Req() req: Request & { user: { userId: number } },
+  ) {
+    return this.usersService.updateNotificationPreferences(req.user.userId, body.preferences);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('me/profile-image')
   @UseInterceptors(FileInterceptor('image', {
     storage: diskStorage({

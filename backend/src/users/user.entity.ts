@@ -25,6 +25,9 @@ export class User {
   @Column()
   password: string;
 
+  @Column({ type: 'json', nullable: true })
+  notification_preferences: Record<string, boolean> | null;
+
   @OneToOne(() => Student, (student) => student.user)
   student: Student;
 

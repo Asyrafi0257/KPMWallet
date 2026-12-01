@@ -3,7 +3,7 @@ import { LocalizedTextInput as TextInput } from '../../components/LocalizedTextI
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import { SafeAreaView } from "react-native-safe-area-context";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { Button } from "../../components";
 import { useEffect, useState } from "react";
@@ -336,8 +336,23 @@ export default function VendorSetShiftScreen() {
 
                 <Pressable
                     onPress={() => {
-                        setTempShiftDate(shiftDate ?? new Date());
-                        setShowDatePicker(true);
+                        const initialDate = shiftDate ?? new Date();
+                        if (Platform.OS === "android") {
+                            DateTimePickerAndroid.open({
+                                value: initialDate,
+                                mode: "date",
+                                onValueChange: (_event, date) => {
+                                    if (date) {
+                                        setShiftDate(date);
+                                        setDateText(formatDate(date));
+                                        setDateError(false);
+                                    }
+                                },
+                            });
+                        } else {
+                            setTempShiftDate(initialDate);
+                            setShowDatePicker(true);
+                        }
                     }}
                     hitSlop={10}
                 >
@@ -379,11 +394,10 @@ export default function VendorSetShiftScreen() {
                                 value={tempShiftDate}
                                 mode="date"
                                 display="inline"
-                                onValueChange={(event, date) => {
-                                    if (date) {
-                                        setTempShiftDate(date);
-                                    }
+                                onValueChange={(_event, date) => {
+                                    if (date) setTempShiftDate(date);
                                 }}
+                                onDismiss={() => setShowDatePicker(false)}
                             />
 
                             {/* Cancel dan Done */}

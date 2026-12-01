@@ -76,9 +76,10 @@ export class ItemsController {
     const description = String(item?.description ?? '').trim();
     const stock = Number(item?.stock);
     const price = Number(item?.price);
-    if (!name || name.length > 120 || !Number.isInteger(stock) || stock < 0 || !Number.isFinite(price) || price < 0 || category.length > 100 || description.length > 160) {
+    const isAidEligible = item?.is_aid_eligible;
+    if (!name || name.length > 120 || !Number.isInteger(stock) || stock < 0 || !Number.isFinite(price) || price < 0 || category.length > 100 || description.length > 160 || (isAidEligible !== undefined && typeof isAidEligible !== 'boolean')) {
       throw new BadRequestException('Item name, stock, price, category, or description is invalid.');
     }
-    return { name, stock, price, category, description };
+    return { name, stock, price, category, description, is_aid_eligible: isAidEligible as boolean | undefined };
   }
 }

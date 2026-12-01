@@ -7,7 +7,7 @@ import navigationRef from '../navigation/navigationRef';
 let handlingExpiredSession = false;
 
 const api = axios.create({
-  baseURL: 'http://172.20.10.3:3000',
+  baseURL: 'http://192.168.0.32:3000',
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
@@ -49,9 +49,9 @@ api.interceptors.response.use(
 
       try {
         await SecureStore.deleteItemAsync('access_token');
-      } catch (storageError) {
-        console.warn('Failed to clear expired access token:', storageError);
-      }
+      } catch {}
+
+      LocalizedAlert.setExpiredSessionActive(true);
 
       if (navigationRef.isReady()) {
         navigationRef.resetRoot({
@@ -62,8 +62,11 @@ api.interceptors.response.use(
 
       LocalizedAlert.alert(
         'Session expired',
-        'Your session has expired. Please log in again.',
-        [{ text: 'OK', onPress: () => { handlingExpiredSession = false; } }],
+        'Your session has expired. Please log in again to continue using the app.',
+        [{ text: 'OK', onPress: () => {
+          handlingExpiredSession = false;
+          LocalizedAlert.setExpiredSessionActive(false);
+        } }],
         { cancelable: false },
       );
     }

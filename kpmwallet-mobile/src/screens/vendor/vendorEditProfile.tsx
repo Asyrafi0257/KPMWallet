@@ -28,10 +28,12 @@ type UserProfile = {
   nric: string;
   role: string;
   vendor_name?: string;
+  phone_number?: string | null;
+  school_name?: string | null;
   profile_image_url?: string | null;
 };
 
-type FieldKey = 'email' | 'username' | 'nric' | 'vendor_name' | null;
+type FieldKey = 'email' | 'username' | 'nric' | 'vendor_name' | 'phone_number' | 'school_name' | null;
 
 export default function EditProfileScreen() {
   const navigation = useNavigation<any>();
@@ -42,6 +44,8 @@ export default function EditProfileScreen() {
   const [username, setUsername] = useState('');
   const [nric, setNric] = useState('');
   const [vendorName, setVendorName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [schoolName, setSchoolName] = useState('');
 
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [profileImageMimeType, setProfileImageMimeType] = useState('image/jpeg');
@@ -66,6 +70,8 @@ export default function EditProfileScreen() {
         setUsername(data.username ?? '');
         setNric(data.nric ?? '');
         setVendorName(data.vendor_name ?? '');
+        setPhoneNumber(data.phone_number ?? '');
+        setSchoolName(data.school_name ?? '');
       } catch (error) {
         console.log('Failed to fetch profile:', error);
         Alert.alert('Error', 'Failed to load profile.');
@@ -134,6 +140,8 @@ export default function EditProfileScreen() {
         username: username.trim(),
         nric: nric.replace(/-/g, '').trim(),
         vendor_name: vendorName.trim(),
+        phone_number: phoneNumber.trim(),
+        school_name: schoolName.trim(),
       });
 
       const updatedUser: UserProfile = response.data.user;
@@ -150,6 +158,8 @@ export default function EditProfileScreen() {
       setUsername(updatedUser.username ?? '');
       setNric(updatedUser.nric ?? '');
       setVendorName(updatedUser.vendor_name ?? '');
+      setPhoneNumber(updatedUser.phone_number ?? '');
+      setSchoolName(updatedUser.school_name ?? '');
 
       Alert.alert('Success', 'Your profile has been updated.', [
         {
@@ -413,6 +423,46 @@ export default function EditProfileScreen() {
                   placeholderTextColor="#9aa7bd"
                   autoCapitalize="words"
                   autoCorrect={false}
+                  editable={!saving}
+                />
+              </View>
+            </View>
+
+            <View style={styles.fieldContainer}>
+              <Text style={styles.fieldLabel}>Phone number</Text>
+              <View style={fieldBox('phone_number')}>
+                <View style={iconTile('phone_number')}>
+                  <Ionicons name="call-outline" size={20} color={iconColor('phone_number')} />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  value={phoneNumber}
+                  onChangeText={setPhoneNumber}
+                  onFocus={() => setFocused('phone_number')}
+                  onBlur={() => setFocused(null)}
+                  placeholder="Enter your phone number"
+                  placeholderTextColor="#9aa7bd"
+                  keyboardType="phone-pad"
+                  editable={!saving}
+                />
+              </View>
+            </View>
+
+            <View style={styles.fieldContainer}>
+              <Text style={styles.fieldLabel}>School</Text>
+              <View style={fieldBox('school_name')}>
+                <View style={iconTile('school_name')}>
+                  <Ionicons name="school-outline" size={20} color={iconColor('school_name')} />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  value={schoolName}
+                  onChangeText={setSchoolName}
+                  onFocus={() => setFocused('school_name')}
+                  onBlur={() => setFocused(null)}
+                  placeholder="Enter your school name"
+                  placeholderTextColor="#9aa7bd"
+                  autoCapitalize="words"
                   editable={!saving}
                 />
               </View>

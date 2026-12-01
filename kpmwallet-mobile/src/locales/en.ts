@@ -21,7 +21,7 @@ const en = {
   history: 'History',
   logout: 'Logout',
   'Session expired': 'Session expired',
-  'Your session has expired. Please log in again.': 'Your session has expired. Please log in again.',
+  'Your session has expired. Please log in again to continue using the app.': 'Your session has expired. Please log in again to continue using the app.',
   today: 'Today',
   thisWeek: 'This Week',
   thisMonth: 'This Month',

@@ -50,6 +50,9 @@ type UserProfile = {
   nric: string;
   created_at: string;
   username: string;
+  vendor_name?: string | null;
+  phone_number?: string | null;
+  school_name?: string | null;
 };
 
 function ProfileHeader({ title }: ProfileHeaderProps) {

@@ -30,4 +30,7 @@ export class Item {
 
   @Column({ default: false })
   is_deleted: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  is_aid_eligible: boolean;
 }

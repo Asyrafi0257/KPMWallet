@@ -13,6 +13,12 @@ export class ShiftController {
     return await this.shiftService.createShift({ ...body, user_id: req.user.userId });
   }
 
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  getShifts(@Req() req: Request & { user: { userId: number } }) {
+    return this.shiftService.getShifts(req.user.userId);
+  }
+
   @Get('current')
   @UseGuards(JwtAuthGuard)
   getCurrentShift(@Req() req: Request & { user: { userId: number } }) {
