@@ -1,5 +1,5 @@
 ﻿import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import { useTranslation } from 'react-i18next';
@@ -45,8 +45,8 @@ export default function StudentWalletScreen() {
   const [currentWallet, setCurrentWallet] = useState(0);
   const [selectedWallet, setSelectedWallet] = useState<(typeof wallets)[number] | null>(null);
   const [savingQr, setSavingQr] = useState(false);
-  const carouselRef = useRef<ScrollView>(null);
-  const qrSaveRef = useRef<View>(null);
+  const carouselRef = useRef<ScrollViewInstance>(null);
+  const qrSaveRef = useRef<ViewInstance>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
 
   const updateCurrentWallet = (event: NativeSyntheticEvent<NativeScrollEvent>) => {

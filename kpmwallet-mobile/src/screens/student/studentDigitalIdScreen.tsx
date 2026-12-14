@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -54,7 +54,7 @@ export default function StudentDigitalIdScreen() {
   const [saving, setSaving] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [walletQrValue, setWalletQrValue] = useState(DEFAULT_WALLET_QR);
-  const cardRef = useRef<View>(null);
+  const cardRef = useRef<ViewInstance>(null);
 
   const loadProfile = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
