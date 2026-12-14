@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { TransactionService } from './transaction.service';
 import { TransactionController } from './transaction.controller';
 
 describe('TransactionController', () => {
@@ -7,6 +8,7 @@ describe('TransactionController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [TransactionController],
+      providers: [{ provide: TransactionService, useValue: {} }],
     }).compile();
 
     controller = module.get<TransactionController>(TransactionController);

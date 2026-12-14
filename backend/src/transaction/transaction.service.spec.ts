@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
 import { TransactionService } from './transaction.service';
 
 describe('TransactionService', () => {
@@ -6,7 +7,7 @@ describe('TransactionService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TransactionService],
+      providers: [TransactionService, { provide: DataSource, useValue: {} }],
     }).compile();
 
     service = module.get<TransactionService>(TransactionService);
