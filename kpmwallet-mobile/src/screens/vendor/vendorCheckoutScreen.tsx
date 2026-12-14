@@ -16,6 +16,7 @@ import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import type { RouteProp } from '@react-navigation/native';
 import type { VendorStackParamList } from '../../navigation/vendorNavigator';
 import { requestNewCustomer } from './vendorItemsStore';
@@ -37,6 +38,7 @@ type SavedTransaction = {
 const money = (value: number) => `RM ${value.toFixed(2)}`;
 
 export default function VendorCheckoutScreen() {
+  const { i18n } = useTranslation();
   const navigation = useNavigation<any>();
   const { params } = useRoute<CheckoutRoute>();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
@@ -148,7 +150,7 @@ export default function VendorCheckoutScreen() {
               )}
               <View style={styles.receiptDetailRow}>
                 <Text style={styles.receiptDetailLabel}>Date & time</Text>
-                <Text style={styles.receiptDetailValue}>{transactionDate.toLocaleString('en-MY')}</Text>
+                <Text style={styles.receiptDetailValue}>{transactionDate.toLocaleString(i18n.language === 'ms' ? 'ms-MY' : 'en-MY')}</Text>
               </View>
             </View>
             <View style={styles.receiptThanks}>

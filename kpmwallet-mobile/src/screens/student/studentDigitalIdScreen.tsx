@@ -1,8 +1,10 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
+import { LocalizedText as Text } from '../../components/LocalizedText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
@@ -24,11 +26,12 @@ const LATEST_WALLET_QR_KEY = 'latest_wallet_qr_value';
 const DEFAULT_WALLET_QR = 'KPMWALLET:AID';
 
 function QrPreview({ value }: { value: string }) {
+  const { t } = useTranslation();
   const { modules } = QRCode.create(value, { errorCorrectionLevel: 'M' });
   const matrixSize = modules.size;
 
   return (
-    <View style={styles.qrFrame} accessibilityLabel="QR code preview">
+    <View style={styles.qrFrame} accessibilityLabel={t('QR code preview')}>
       <View style={styles.qrGrid}>
         {Array.from({ length: matrixSize }, (_, row) => (
           <View key={row} style={styles.qrRow}>
@@ -43,6 +46,7 @@ function QrPreview({ value }: { value: string }) {
 }
 
 export default function StudentDigitalIdScreen() {
+  const { t } = useTranslation();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -100,9 +104,9 @@ export default function StudentDigitalIdScreen() {
       const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
       })[character] ?? character);
-      const cardName = profile?.username?.trim() || 'Student name';
-      const schoolName = profile?.school_name?.trim() || 'School name';
-      const className = profile?.class_name?.trim() || 'Not set';
+      const cardName = profile?.username?.trim() || t('Student name');
+      const schoolName = profile?.school_name?.trim() || t('School name');
+      const className = profile?.class_name?.trim() || t('Not set');
       let photoData = '';
       if (photo) {
         const extension = photo.toLowerCase().split('?')[0].split('.').pop() || 'jpg';
@@ -128,6 +132,11 @@ export default function StudentDigitalIdScreen() {
       const safeStudentId = escapeHtml(studentId);
       const safeClass = escapeHtml(className);
       const safeSchool = escapeHtml(schoolName);
+      const printBrandLabel = escapeHtml(t('STUDENT IDENTIFICATION'));
+      const printStudentIdLabel = escapeHtml(t('STUDENT ID'));
+      const printClassLabel = escapeHtml(t('CLASS'));
+      const printScanLabel = escapeHtml(t('SCAN TO PAY'));
+      const printFooter = escapeHtml(t('Please present this ID when requested'));
       const photoMarkup = photoData
         ? `<img class="photo" src="${photoData}" />`
         : '<div class="photo fallback">KPM</div>';
@@ -159,9 +168,9 @@ export default function StudentDigitalIdScreen() {
         .scan { margin-top: .8mm; font-size: 5pt; letter-spacing: .8pt; font-weight: 700; color: #78849a; }
         .footer { position: absolute; bottom: 0; width: 100%; height: 5mm; background: #f4f6fb; color: #78849a; display: flex; align-items: center; justify-content: center; font-size: 4.5pt; }
       </style></head><body><main class="sheet"><section class="card">
-        <header class="header"><div class="dots"></div><div class="school">${safeSchool}</div><div class="label">STUDENT IDENTIFICATION</div><div class="accent"></div></header>
-        <section class="body"><div class="profile-block">${photoMarkup}</div><div class="info"><div class="name">${safeName}</div><div class="details"><div class="detail"><div class="detail-label">STUDENT ID</div><div class="detail-value">${safeStudentId}</div></div><div class="detail"><div class="detail-label">CLASS</div><div class="detail-value">${safeClass}</div></div></div></div><div class="qr-wrap"><img class="qr" src="${qrData}"/><div class="scan">SCAN TO PAY</div></div></section>
-        <footer class="footer">Please present this ID when requested</footer>
+        <header class="header"><div class="dots"></div><div class="school">${safeSchool}</div><div class="label">${printBrandLabel}</div><div class="accent"></div></header>
+        <section class="body"><div class="profile-block">${photoMarkup}</div><div class="info"><div class="name">${safeName}</div><div class="details"><div class="detail"><div class="detail-label">${printStudentIdLabel}</div><div class="detail-value">${safeStudentId}</div></div><div class="detail"><div class="detail-label">${printClassLabel}</div><div class="detail-value">${safeClass}</div></div></div></div><div class="qr-wrap"><img class="qr" src="${qrData}"/><div class="scan">${printScanLabel}</div></div></section>
+        <footer class="footer">${printFooter}</footer>
       </section></main></body></html>`;
 
       const result = await Print.printToFileAsync({
@@ -195,7 +204,7 @@ export default function StudentDigitalIdScreen() {
             <Text style={styles.title}>Digital ID</Text>
             <Text style={styles.subtitle}>Your official student identity</Text>
           </View>
-          <Pressable onPress={() => void loadProfile(true)} disabled={refreshing} style={({ pressed }) => [styles.refreshButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Refresh Digital ID">
+          <Pressable onPress={() => void loadProfile(true)} disabled={refreshing} style={({ pressed }) => [styles.refreshButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t('Refresh Digital ID')}>
             {refreshing ? <ActivityIndicator size="small" color="#3159C9" /> : <Ionicons name="refresh" size={20} color="#3159C9" />}
           </Pressable>
         </View>
@@ -246,11 +255,11 @@ export default function StudentDigitalIdScreen() {
         )}
         {!loading && (
           <>
-            <Pressable onPress={() => void saveDigitalId()} disabled={saving || printing} style={({ pressed }) => [styles.saveButton, pressed && !saving && styles.savePressed, saving && styles.saveDisabled]} accessibilityRole="button" accessibilityLabel="Save Digital ID to phone gallery">
+            <Pressable onPress={() => void saveDigitalId()} disabled={saving || printing} style={({ pressed }) => [styles.saveButton, pressed && !saving && styles.savePressed, saving && styles.saveDisabled]} accessibilityRole="button" accessibilityLabel={t('Save Digital ID to phone gallery')}>
               {saving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="download-outline" size={19} color="#FFFFFF" />}
               <Text style={styles.saveButtonText}>{saving ? 'Saving...' : 'Save to Gallery'}</Text>
             </Pressable>
-            <Pressable onPress={() => void printDigitalId()} disabled={saving || printing} style={({ pressed }) => [styles.printButton, pressed && !printing && styles.printPressed, (saving || printing) && styles.saveDisabled]} accessibilityRole="button" accessibilityLabel="Print ID at standard CR80 card size">
+            <Pressable onPress={() => void printDigitalId()} disabled={saving || printing} style={({ pressed }) => [styles.printButton, pressed && !printing && styles.printPressed, (saving || printing) && styles.saveDisabled]} accessibilityRole="button" accessibilityLabel={t('Print ID at standard CR80 card size')}>
               {printing ? <ActivityIndicator size="small" color="#3159C9" /> : <Ionicons name="print-outline" size={19} color="#3159C9" />}
               <Text style={styles.printButtonText}>{printing ? 'Preparing PDF...' : 'Print ID'}</Text>
             </Pressable>

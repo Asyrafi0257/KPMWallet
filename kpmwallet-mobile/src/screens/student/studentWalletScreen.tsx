@@ -1,6 +1,8 @@
 ﻿import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
+import { LocalizedText as Text } from '../../components/LocalizedText';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,11 +18,12 @@ const wallets = [
 const LATEST_WALLET_QR_KEY = 'latest_wallet_qr_value';
 
 function WalletQr({ value, displaySize = 76 }: { value: string; displaySize?: number }) {
+  const { t } = useTranslation();
   const { modules } = QRCode.create(value, { errorCorrectionLevel: 'M' });
   const matrixSize = modules.size;
 
   return (
-    <View style={[styles.qrCode, { width: displaySize, height: displaySize }]} accessibilityLabel={`QR code for ${value}`}>
+    <View style={[styles.qrCode, { width: displaySize, height: displaySize }]} accessibilityLabel={t('QR code for {{value}}', { value })}>
       {Array.from({ length: matrixSize }, (_, row) => (
         <View key={row} style={styles.qrRow}>
           {Array.from({ length: matrixSize }, (_, column) => (
@@ -36,6 +39,7 @@ function WalletQr({ value, displaySize = 76 }: { value: string; displaySize?: nu
 }
 
 export default function StudentWalletScreen() {
+  const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
   const [balanceVisible, setBalanceVisible] = useState(true);
   const [currentWallet, setCurrentWallet] = useState(0);
@@ -74,7 +78,7 @@ export default function StudentWalletScreen() {
         Alert.alert('Permission required', 'Allow photo access to save this wallet QR to your gallery.');
         return;
       }
-      Alert.alert('Saved', `${selectedWallet.title} QR has been saved to your phone gallery.`);
+      Alert.alert('Saved', t('{{wallet}} QR has been saved to your phone gallery.', { wallet: t(selectedWallet.title) }));
     } catch {
       Alert.alert('Unable to save', 'Please try saving this wallet QR again.');
     } finally {
@@ -100,7 +104,7 @@ export default function StudentWalletScreen() {
             style={({ pressed }) => [styles.infoButton, pressed && styles.infoButtonPressed]}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="About your wallet"
+            accessibilityLabel={t('About your wallet')}
           >
             <Ionicons name="information-circle-outline" size={25} color="#FFFFFF" />
           </Pressable>
@@ -113,7 +117,7 @@ export default function StudentWalletScreen() {
               onPress={() => setBalanceVisible((visible) => !visible)}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}
+              accessibilityLabel={t(balanceVisible ? 'Hide balance' : 'Show balance')}
             >
               <Ionicons name={balanceVisible ? 'eye-outline' : 'eye-off-outline'} size={19} color="#FFFFFF" />
             </Pressable>
@@ -126,7 +130,7 @@ export default function StudentWalletScreen() {
             accessibilityRole="button"
           >
             <Ionicons name="add-circle-outline" size={23} color="#3159C9" />
-            <Text style={styles.primaryActionText}>Top up</Text>
+            <Text style={styles.primaryActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>Top up</Text>
           </Pressable>
           <Pressable
             onPress={() => Alert.alert('Transfer', 'Transfers will be available soon.')}
@@ -134,16 +138,16 @@ export default function StudentWalletScreen() {
             accessibilityRole="button"
           >
             <Ionicons name="paper-plane-outline" size={21} color="#FFFFFF" />
-            <Text style={styles.secondaryActionText}>Transfer</Text>
+            <Text style={styles.secondaryActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>Transfer</Text>
           </Pressable>
           <Pressable
             onPress={() => openWalletQr(wallets[1])}
             style={({ pressed }) => [styles.secondaryAction, pressed && styles.actionPressed]}
             accessibilityRole="button"
-            accessibilityLabel="Open Parent Wallet QR code"
+            accessibilityLabel={t('Open Parent Wallet QR code')}
           >
             <Ionicons name="qr-code-outline" size={21} color="#FFFFFF" />
-            <Text style={styles.secondaryActionText}>QR</Text>
+            <Text style={styles.secondaryActionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>QR</Text>
           </Pressable>
         </View>
       </View>
@@ -162,7 +166,7 @@ export default function StudentWalletScreen() {
             { useNativeDriver: false },
           )}
           onMomentumScrollEnd={updateCurrentWallet}
-          accessibilityLabel="Wallet cards. Swipe sideways to view each wallet."
+          accessibilityLabel={t('Wallet cards. Swipe sideways to view each wallet.')}
         >
           {wallets.map((wallet) => (
             <View key={wallet.key} style={{ width }}>
@@ -188,13 +192,13 @@ export default function StudentWalletScreen() {
             </View>
           ))}
         </Animated.ScrollView>
-        <View style={styles.pagination} accessibilityLabel={`Wallet ${currentWallet + 1} of ${wallets.length}`}>
+        <View style={styles.pagination} accessibilityLabel={t('Wallet {{current}} of {{total}}', { current: currentWallet + 1, total: wallets.length })}>
           {wallets.map((wallet, index) => (
             <Pressable
               key={wallet.key}
               onPress={() => carouselRef.current?.scrollTo({ x: width * index, animated: true })}
               accessibilityRole="button"
-              accessibilityLabel={`Show ${wallet.title}`}
+              accessibilityLabel={t('Show {{wallet}}', { wallet: t(wallet.title) })}
               accessibilityState={{ selected: currentWallet === index }}
             >
               <Animated.View
@@ -241,7 +245,7 @@ export default function StudentWalletScreen() {
                 style={styles.closeQrButton}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel="Close QR code"
+                accessibilityLabel={t('Close QR code')}
               >
                 <Ionicons name="close" size={23} color="#68758A" />
               </Pressable>
@@ -255,7 +259,7 @@ export default function StudentWalletScreen() {
               disabled={savingQr}
               style={({ pressed }) => [styles.saveQrButton, pressed && !savingQr && styles.actionPressed]}
               accessibilityRole="button"
-              accessibilityLabel="Save wallet QR to phone"
+              accessibilityLabel={t('Save wallet QR to phone')}
             >
               {savingQr
                 ? <ActivityIndicator size="small" color="#FFFFFF" />
@@ -266,7 +270,7 @@ export default function StudentWalletScreen() {
               onPress={() => void updateDigitalIdQr()}
               style={({ pressed }) => [styles.updateDigitalIdQrButton, pressed && styles.actionPressed]}
               accessibilityRole="button"
-              accessibilityLabel="Update Digital ID with this wallet QR code"
+              accessibilityLabel={t('Update Digital ID with this wallet QR code')}
             >
               <Ionicons name="refresh-outline" size={19} color="#3159C9" />
               <Text style={styles.updateDigitalIdQrButtonText}>Update Digital ID QR</Text>
@@ -289,11 +293,11 @@ const styles = StyleSheet.create({
   balanceLabel: { color: '#E2E9FF', fontSize: 16, fontWeight: '600', textAlign: 'center' },
   balanceAmountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 2 },
   balanceAmount: { color: '#FFFFFF', fontSize: 34, fontWeight: '800', letterSpacing: 0.2 },
-  actionRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  primaryAction: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 15, backgroundColor: '#FFFFFF' },
-  primaryActionText: { color: '#3159C9', fontSize: 15, fontWeight: '700' },
-  secondaryAction: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
-  secondaryActionText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  actionRow: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  primaryAction: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  primaryActionText: { flexShrink: 1, textAlign: 'center', color: '#3159C9', fontSize: 14, fontWeight: '700' },
+  secondaryAction: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+  secondaryActionText: { flexShrink: 1, textAlign: 'center', color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   actionPressed: { opacity: 0.82 },
   walletContent: { flex: 1 },
   walletContentInner: { paddingTop: 24, paddingBottom: 24 },

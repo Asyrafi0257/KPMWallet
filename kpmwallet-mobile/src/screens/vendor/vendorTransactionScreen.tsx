@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from 'react-i18next';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import {
   ActivityIndicator,
@@ -58,20 +59,21 @@ const periods: Array<{ key: Period; label: string }> = [
 ];
 const money = (value: number) => `RM ${Number(value ?? 0).toFixed(2)}`;
 
-const formatDate = (value: string) => {
+const formatDate = (value: string, language: string) => {
   const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
   if (!year || !month || !day) return "Date unavailable";
-  return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
+  return new Date(year, month - 1, day).toLocaleDateString(language === 'ms' ? 'ms-MY' : 'en-GB', {
     weekday: "long", day: "2-digit", month: "short", year: "numeric",
   });
 };
 
-const formatClosedTime = (record: ClosedShift) => record.closed_at
-  ? new Date(record.closed_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+const formatClosedTime = (record: ClosedShift, language: string) => record.closed_at
+  ? new Date(record.closed_at).toLocaleTimeString(language === 'ms' ? 'ms-MY' : 'en-GB', { hour: "2-digit", minute: "2-digit" })
   : record.end_shift?.slice(0, 5) ?? "--:--";
 
 export default function VendorTransactionScreen() {
   const navigation = useNavigation();
+  const { i18n } = useTranslation();
   const [period, setPeriod] = useState<Period>("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -117,7 +119,7 @@ export default function VendorTransactionScreen() {
             <Text style={styles.title}>Transaction</Text>
             <Text style={styles.subtitle}>Closed shift sales</Text>
           </View>
-          <Pressable style={styles.refreshButton} onPress={() => { setLoading(true); void loadRecords(); }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={i18n.language === 'ms' ? 'Muat semula transaksi' : 'Refresh transactions'} hitSlop={6} style={({ pressed }) => [styles.refreshButton, pressed && styles.buttonPressed]} onPress={() => { setLoading(true); void loadRecords(); }}>
             <Ionicons name="refresh-outline" size={20} color="#4F46E5" />
           </Pressable>
         </View>
@@ -134,7 +136,7 @@ export default function VendorTransactionScreen() {
             returnKeyType="search"
           />
           {!!search && (
-            <Pressable onPress={() => setSearch("")} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel={i18n.language === 'ms' ? 'Kosongkan carian' : 'Clear search'} style={styles.iconAction} onPress={() => setSearch("")}>
               <Ionicons name="close-circle" size={19} color="#94A3B8" />
             </Pressable>
           )}
@@ -146,10 +148,12 @@ export default function VendorTransactionScreen() {
             return (
               <Pressable
                 key={option.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
                 onPress={() => setPeriod(option.key)}
-                style={[styles.periodChip, selected && styles.periodChipSelected]}
+                style={({ pressed }) => [styles.periodChip, selected && styles.periodChipSelected, pressed && !selected && styles.buttonPressed]}
               >
-                <Text style={[styles.periodText, selected && styles.periodTextSelected]}>{option.label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.periodText, selected && styles.periodTextSelected]}>{option.label}</Text>
               </Pressable>
             );
           })}
@@ -165,7 +169,7 @@ export default function VendorTransactionScreen() {
             <Ionicons name="cloud-offline-outline" size={42} color="#94A3B8" />
             <Text style={styles.emptyTitle}>Sales unavailable</Text>
             <Text style={styles.stateText}>{error}</Text>
-            <Pressable style={styles.retryButton} onPress={() => { setLoading(true); void loadRecords(); }}>
+            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]} onPress={() => { setLoading(true); void loadRecords(); }}>
               <Text style={styles.retryText}>Try again</Text>
             </Pressable>
           </View>
@@ -189,7 +193,7 @@ export default function VendorTransactionScreen() {
                       </View>
                       <View style={styles.shiftTitleBlock}>
                         <Text style={styles.shiftTitle}>Shift #{record.shift_id}</Text>
-                        <Text style={styles.shiftDate}>{formatDate(record.date)}</Text>
+                        <Text style={styles.shiftDate}>{formatDate(record.date, i18n.language)}</Text>
                       </View>
                     </View>
                     <View style={styles.closedBadge}>
@@ -197,8 +201,8 @@ export default function VendorTransactionScreen() {
                     </View>
                   </View>
                   <View style={styles.closedDetailsRow}>
-                    <Text style={styles.closedTime}>Ended at {formatClosedTime(record)}</Text>
-                    <Pressable style={styles.detailButton} onPress={() => setSelectedRecord(record)}>
+                    <Text numberOfLines={1} style={styles.closedTime}>Ended at {formatClosedTime(record, i18n.language)}</Text>
+                    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.detailButton, pressed && styles.buttonPressed]} onPress={() => setSelectedRecord(record)}>
                       <Text style={styles.detailButtonText}>Details</Text>
                       <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
                     </Pressable>
@@ -208,7 +212,7 @@ export default function VendorTransactionScreen() {
                     <View style={styles.transactionSectionHeader}>
                       <Text style={styles.transactionsHeading}>Transactions</Text>
                       <Text style={styles.transactionMetaInline}>
-                        {new Date(record.transactions[0].created_at).toLocaleString("en-GB", {
+                        {new Date(record.transactions[0].created_at).toLocaleString(i18n.language === 'ms' ? 'ms-MY' : 'en-GB', {
                           day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
                         })}
                       </Text>
@@ -225,7 +229,8 @@ export default function VendorTransactionScreen() {
                     ))}
                     {record.transactions.length > 2 && (
                       <Pressable
-                        style={styles.seeAllButton}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [styles.seeAllButton, pressed && styles.buttonPressed]}
                         onPress={() => setExpandedShiftId(expandedShiftId === record.shift_id ? null : record.shift_id)}
                       >
                         <Text style={styles.seeAllText}>
@@ -251,9 +256,9 @@ export default function VendorTransactionScreen() {
                 <View style={styles.modalHeader}>
                   <View>
                     <Text style={styles.modalTitle}>Shift Details</Text>
-                    <Text style={styles.modalSubtitle}>Shift #{selectedRecord.shift_id} · {formatDate(selectedRecord.date)}</Text>
+                    <Text style={styles.modalSubtitle}>Shift #{selectedRecord.shift_id} · {formatDate(selectedRecord.date, i18n.language)}</Text>
                   </View>
-                  <Pressable onPress={() => setSelectedRecord(null)} hitSlop={10}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={i18n.language === 'ms' ? 'Tutup' : 'Close'} style={styles.iconAction} onPress={() => setSelectedRecord(null)}>
                     <Ionicons name="close-circle" size={27} color="#94A3B8" />
                   </Pressable>
                 </View>
@@ -306,54 +311,56 @@ function DetailRow({
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
-  container: { flex: 1, paddingHorizontal: 16 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 12, paddingBottom: 14 },
-  title: { fontSize: 27, fontWeight: "800", color: "#1E1B4B" },
-  subtitle: { marginTop: 3, fontSize: 13, color: "#64748B" },
-  refreshButton: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  safeArea: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1, width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 16 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 14, paddingBottom: 16 },
+  title: { fontSize: 27, fontWeight: "800", color: "#1E1B4B", letterSpacing: -0.4 },
+  subtitle: { marginTop: 4, fontSize: 14, color: "#64748B" },
+  refreshButton: { width: 44, height: 44, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0" },
+  iconAction: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  buttonPressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
   searchBox: { height: 46, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 13, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 13 },
   searchInput: { flex: 1, height: "100%", color: "#1E293B", fontSize: 13 },
-  periodRow: { flexDirection: "row", gap: 8, marginTop: 12, marginBottom: 12 },
-  periodChip: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", paddingHorizontal: 5, borderRadius: 10, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0" },
+  periodRow: { flexDirection: "row", gap: 8, marginTop: 12, marginBottom: 14 },
+  periodChip: { flex: 1, minWidth: 0, minHeight: 42, alignItems: "center", justifyContent: "center", paddingHorizontal: 7, borderRadius: 12, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0" },
   periodChipSelected: { backgroundColor: "#4F46E5", borderColor: "#4F46E5" },
-  periodText: { fontSize: 11, fontWeight: "700", color: "#64748B" },
+  periodText: { fontSize: 12, fontWeight: "700", color: "#64748B", textAlign: "center" },
   periodTextSelected: { color: "#FFFFFF" },
-  list: { paddingBottom: 24, gap: 12 },
-  shiftCard: { paddingHorizontal: 14, paddingTop: 14, borderRadius: 17, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E6EAF2" },
-  cardTransactions: { marginTop: 2, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#E7EAF0", borderBottomLeftRadius: 17, borderBottomRightRadius: 17, backgroundColor: "#FFFFFF" },
+  list: { paddingBottom: 30, gap: 12 },
+  shiftCard: { paddingHorizontal: 15, paddingTop: 15, borderRadius: 17, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E6EAF2", shadowColor: "#0F172A", shadowOpacity: 0.035, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
+  cardTransactions: { marginTop: 3, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#E7EAF0", borderBottomLeftRadius: 17, borderBottomRightRadius: 17, backgroundColor: "#FFFFFF" },
   transactionSectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 },
   shiftHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   shiftHeaderLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
   shiftIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#EEF2FF" },
   shiftTitleBlock: { flex: 1, marginLeft: 10 },
   shiftTitle: { fontSize: 14, fontWeight: "800", color: "#1E1B4B" },
-  shiftDate: { marginTop: 3, fontSize: 11, color: "#64748B" },
+  shiftDate: { marginTop: 3, fontSize: 12, color: "#64748B" },
   closedBadge: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: "#F1F5F9" },
   closedBadgeText: { fontSize: 10, fontWeight: "700", color: "#475569" },
-  closedDetailsRow: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 9, marginBottom: 10 },
-  closedTime: { flex: 1, fontSize: 11, color: "#64748B" },
-  detailButton: { minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, marginLeft: 10, paddingHorizontal: 13, borderRadius: 11, backgroundColor: "#4F46E5" },
-  detailButtonText: { fontSize: 12, fontWeight: "700", color: "#FFFFFF" },
+  closedDetailsRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 9, marginBottom: 10 },
+  closedTime: { flex: 1, minWidth: 0, fontSize: 12, color: "#64748B" },
+  detailButton: { minHeight: 44, minWidth: 104, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, marginLeft: 4, paddingHorizontal: 13, borderRadius: 12, backgroundColor: "#4F46E5" },
+  detailButtonText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
   transactionsHeading: { marginBottom: 4, fontSize: 12, fontWeight: "800", color: "#64748B" },
   transactionRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   transactionInfo: { flex: 1, justifyContent: "center", gap: 3 },
-  transactionCode: { fontSize: 10, color: "#64748B" },
-  transactionMetaInline: { fontSize: 10, color: "#64748B" },
+  transactionCode: { fontSize: 12, color: "#64748B" },
+  transactionMetaInline: { fontSize: 11, color: "#64748B" },
   transactionAmount: { fontSize: 12, fontWeight: "700", color: "#111827" },
-  seeAllButton: { minHeight: 30, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 3 },
-  seeAllText: { fontSize: 12, fontWeight: "700", color: "#4F46E5" },
+  seeAllButton: { minHeight: 44, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 5, paddingHorizontal: 2 },
+  seeAllText: { fontSize: 13, fontWeight: "700", color: "#4F46E5" },
   centerState: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 28 },
   stateText: { marginTop: 9, fontSize: 13, lineHeight: 19, color: "#64748B", textAlign: "center" },
   emptyTitle: { marginTop: 14, fontSize: 17, fontWeight: "800", color: "#1E1B4B", textAlign: "center" },
-  retryButton: { marginTop: 14, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10, backgroundColor: "#4F46E5" },
+  retryButton: { minHeight: 44, marginTop: 14, paddingHorizontal: 20, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#4F46E5" },
   retryText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
   modalOverlay: { flex: 1, justifyContent: "center", padding: 20, backgroundColor: "rgba(15,23,42,0.55)" },
-  detailModal: { maxHeight: "85%", padding: 19, borderRadius: 20, backgroundColor: "#FFFFFF" },
+  detailModal: { width: "100%", maxWidth: 520, maxHeight: "85%", alignSelf: "center", padding: 20, borderRadius: 20, backgroundColor: "#FFFFFF" },
   modalHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 14 },
   modalTitle: { fontSize: 20, fontWeight: "800", color: "#1E1B4B" },
   modalSubtitle: { marginTop: 4, fontSize: 12, color: "#64748B" },
-  detailRow: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E7EAF0" },
+  detailRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E7EAF0" },
   detailRowLast: { borderBottomWidth: 0 },
   detailLabel: { fontSize: 12, color: "#64748B" },
   detailValue: { fontSize: 12, fontWeight: "700", color: "#111827" },

@@ -27,4 +27,7 @@ export class Vendor {
 
   @Column({ nullable: true })
   profile_image_url: string;
+
+  @Column({ type: 'json', nullable: true })
+  notification_preferences: Record<string, boolean> | null;
 }

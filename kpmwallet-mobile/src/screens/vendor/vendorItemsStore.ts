@@ -4,7 +4,10 @@ export type VendorItem = {
   detail: string;
   price: number;
   stock: number;
+  aidEligible: boolean;
   category: string;
+  categoryName: string;
+  subcategory: string;
   icon: string;
   tint: string;
   background: string;

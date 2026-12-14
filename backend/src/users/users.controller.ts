@@ -50,7 +50,8 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Get('me/notification-preferences')
-  getMyNotificationPreferences(@Req() req: Request & { user: { userId: number } }) {
+  getMyNotificationPreferences(@Req() req: Request & { user: { userId: number; role: string } }) {
+    if (req.user.role !== 'Vendor') throw new ForbiddenException('Notification preferences are only available to vendors');
     return this.usersService.getNotificationPreferences(req.user.userId);
   }
 
@@ -58,8 +59,9 @@ export class UsersController {
   @Put('me/notification-preferences')
   updateMyNotificationPreferences(
     @Body() body: { preferences: Record<string, boolean> },
-    @Req() req: Request & { user: { userId: number } },
+    @Req() req: Request & { user: { userId: number; role: string } },
   ) {
+    if (req.user.role !== 'Vendor') throw new ForbiddenException('Notification preferences are only available to vendors');
     return this.usersService.updateNotificationPreferences(req.user.userId, body.preferences);
   }
 

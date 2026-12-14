@@ -1,12 +1,14 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as SecureStore from 'expo-secure-store';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import { LocalizedAlert as Alert } from '../../components/LocalizedAlert';
+import i18n, { changeAppLanguage } from '../../i18n';
 import api, { resolveApiImageUrl } from '../../services/api';
 import type { StudentStackParamList } from '../../navigation/studentNavigator';
 
@@ -23,6 +25,8 @@ export default function StudentProfileScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [languageModalVisible, setLanguageModalVisible] = useState(false);
+  const { t } = useTranslation();
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -63,6 +67,13 @@ export default function StudentProfileScreen() {
 
             <Text style={styles.settingTitle}>Settings</Text>
             <View style={styles.settingsList}>
+              <Pressable style={styles.settingRow} onPress={() => setLanguageModalVisible(true)}>
+                <Text style={styles.settingLabel}>Language</Text>
+                <View style={styles.languageValueRow}>
+                  <Text style={styles.languageValue}>{i18n.language === 'ms' ? t('Bahasa Melayu') : t('English')}</Text>
+                  <Ionicons name="chevron-forward" size={21} color="#8A94A6" />
+                </View>
+              </Pressable>
               <Pressable style={styles.settingRow} onPress={() => navigation.navigate('EditProfile')}>
                 <Text style={styles.settingLabel}>Edit profile</Text><Ionicons name="chevron-forward" size={21} color="#8A94A6" />
               </Pressable>
@@ -94,6 +105,23 @@ export default function StudentProfileScreen() {
           </>
         )}
       </ScrollView>
+      <Modal visible={languageModalVisible} transparent animationType="fade" onRequestClose={() => setLanguageModalVisible(false)}>
+        <Pressable style={styles.languageBackdrop} onPress={() => setLanguageModalVisible(false)}>
+          <Pressable style={styles.languageModal} onPress={() => {}}>
+            <Text style={styles.languageModalTitle}>Choose Language</Text>
+            <Text style={styles.languageModalSubtitle}>Select your preferred language.</Text>
+            {(['en', 'ms'] as const).map((language) => (
+              <Pressable key={language} style={styles.languageOption} onPress={async () => { await changeAppLanguage(language); setLanguageModalVisible(false); }}>
+                <Text style={styles.languageOptionText}>{language === 'en' ? 'English' : 'Bahasa Melayu'}</Text>
+                {i18n.language === language && <Ionicons name="checkmark" size={20} color="#3159C9" />}
+              </Pressable>
+            ))}
+            <Pressable style={styles.languageCancel} onPress={() => setLanguageModalVisible(false)}>
+              <Text style={styles.languageCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -114,6 +142,16 @@ const styles = StyleSheet.create({
   settingsList: { borderTopWidth: 1, borderTopColor: '#E8EBF0' },
   settingRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#E8EBF0' },
   settingLabel: { color: '#344057', fontSize: 15, fontWeight: '500' },
+  languageValueRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  languageValue: { color: '#8791A4', fontSize: 13 },
+  languageBackdrop: { flex: 1, backgroundColor: '#10182777', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  languageModal: { width: '100%', maxWidth: 380, borderRadius: 18, backgroundColor: '#FFFFFF', padding: 22 },
+  languageModalTitle: { color: '#17233F', fontSize: 19, fontWeight: '700' },
+  languageModalSubtitle: { color: '#7B8495', fontSize: 14, marginTop: 5, marginBottom: 16 },
+  languageOption: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#EDF0F4' },
+  languageOptionText: { color: '#344057', fontSize: 15, fontWeight: '500' },
+  languageCancel: { marginTop: 12, alignItems: 'center', paddingVertical: 10 },
+  languageCancelText: { color: '#3159C9', fontSize: 15, fontWeight: '600' },
   linkedDetail: { paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#E8EBF0' },
   parentProfileLink: { minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#E8EBF0' },
   parentProfileText: { flex: 1, paddingVertical: 13, paddingRight: 12 },

@@ -61,7 +61,7 @@ export class EmailService implements OnModuleInit {
       `<h2>KPMWallet</h2>
        <p>Your registration code is:</p>
        <h1>${code}</h1>
-       <p>This code expires in 5 minutes.</p>`,
+       <p>Keep this code for your records.</p>`,
     );
   }
 

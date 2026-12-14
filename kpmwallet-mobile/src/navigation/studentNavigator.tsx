@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import StudentHomeScreen from '../screens/student/studentHomeScreen';
 import StudentProfileScreen from '../screens/student/studentProfileScreen';
@@ -12,6 +12,8 @@ import StudentParentProfileScreen from '../screens/student/studentParentProfileS
 import StudentSchoolProfileScreen from '../screens/student/studentSchoolProfileScreen';
 import StudentDigitalIdScreen from '../screens/student/studentDigitalIdScreen';
 import StudentWalletScreen from '../screens/student/studentWalletScreen';
+import { LocalizedText as Text } from '../components/LocalizedText';
+import { useTranslation } from 'react-i18next';
 
 export type StudentTabParamList = {
   Home: undefined;
@@ -42,7 +44,7 @@ function StudentTabs() {
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,
         tabBarItemStyle: styles.tabItem,
-        tabBarLabel: route.name === 'DigitalID' ? 'Digital ID' : route.name,
+        tabBarLabel: ({ color }) => <Text style={[styles.tabLabel, { color }]}>{route.name === 'DigitalID' ? 'Digital ID' : route.name}</Text>,
         tabBarIcon: ({ color, size }) => {
           const icons: Record<keyof StudentTabParamList, keyof typeof Ionicons.glyphMap> = {
             Home: 'home-outline',
@@ -65,6 +67,7 @@ function StudentTabs() {
 }
 
 function StudentTransactionScreen() {
+  const { t } = useTranslation();
   const [selectedPeriod, setSelectedPeriod] = useState<'all' | 'today' | 'week' | 'month'>('all');
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
   const periods: Array<{ key: 'all' | 'today' | 'week' | 'month'; label: string }> = [
@@ -134,13 +137,9 @@ function StudentTransactionScreen() {
           <View pointerEvents="none" style={[styles.spendingCircle, styles.spendingCircleTopRight]} />
           <View pointerEvents="none" style={[styles.spendingCircle, styles.spendingCircleBottomLeft]} />
           <View style={styles.spendingInfo}>
-            <Text style={styles.spendingHeading}>
-              {selectedPeriod === 'all'
-                ? 'Total spending overall'
-                : `Total spending ${selectedPeriod === 'today' ? 'today' : `this ${selectedPeriod}`}`}
-            </Text>
+            <Text style={styles.spendingHeading}>{selectedPeriod === 'all' ? t('Total spending overall') : t(`Total spending ${selectedPeriod === 'today' ? 'today' : `this ${selectedPeriod}`}`)}</Text>
             <Text style={styles.spendingAmount}>RM {totalSpending.toFixed(2)}</Text>
-            <Text style={styles.spendingCount}>{visiblePayments.length} transactions</Text>
+            <Text style={styles.spendingCount}>{visiblePayments.length}{' '}{'transactions'}</Text>
           </View>
           <View style={styles.chart} accessibilityLabel="Spending chart">
             <View style={[styles.chartBar, styles.chartBarOne]} />
@@ -179,7 +178,7 @@ function StudentTransactionScreen() {
                     onPress={() => setExpandedDates((current) => ({ ...current, [group.date]: !expanded }))}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.seeAllText}>{expanded ? 'See less' : `See all (${group.payments.length})`}</Text>
+                    <Text style={styles.seeAllText}>{expanded ? t('See less') : t('See all')} {!expanded && `(${group.payments.length})`}</Text>
                     <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={15} color="#0041C2" />
                   </Pressable>
                 )}

@@ -22,37 +22,28 @@ export class ShiftService {
     end_shift: string;
     starting_cash: number;
   }) {
-    const vendor = await this.dataSource.getRepository(Vendor).findOne({
-      where: { user: { user_id: data.user_id } },
+    return this.dataSource.transaction(async (manager) => {
+      const vendor = await manager.getRepository(Vendor).findOne({
+        where: { user: { user_id: data.user_id } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!vendor) throw new NotFoundException('Vendor profile is missing');
+
+      const activeShift = await manager.getRepository(Shift).findOne({
+        where: { vendor: { vendor_id: vendor.vendor_id }, shift_status: 'OPEN' },
+      });
+      if (activeShift) throw new ConflictException('You already have an active shift');
+
+      const shift = manager.getRepository(Shift).create({
+        vendor,
+        date: data.date,
+        start_shift: data.start_shift,
+        end_shift: data.end_shift,
+        starting_cash: data.starting_cash,
+        shift_status: 'OPEN',
+      });
+      return manager.getRepository(Shift).save(shift);
     });
-    if (!vendor) throw new NotFoundException('Vendor profile is missing');
-
-    const activeShift = await this.shiftRepository.findOne({
-      where: { vendor: { vendor_id: vendor.vendor_id }, shift_status: 'OPEN' },
-    });
-    if (activeShift) {
-      throw new ConflictException('You already have an active shift');
-    }
-
-    const shift = this.shiftRepository.create({
-      vendor,
-      date: data.date,
-      start_shift: data.start_shift,
-      end_shift: data.end_shift,
-      starting_cash: data.starting_cash,
-      shift_status: 'OPEN',
-      
-    });
-  
-  //bila kita try console then nampak shift_id jadi undefined kerana shift id blm di save lagi dalam database
-  //console.log("Shift:", Shift);
-
-   const savedShift = await this.shiftRepository.save(shift);
-
-   //so dekat sini bila dh save maklumat shift then shift id akan automatik create shift id
-  // console.log('Saved shift:', savedShift);
-  // console.log('Generated ID:', savedShift.shift_id);
-  return savedShift;
   }
 
   async endCurrentShift(userId: number, closingCash: number) {

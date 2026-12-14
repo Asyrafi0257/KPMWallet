@@ -1,0 +1,2 @@
+ALTER TABLE items
+  ADD COLUMN sub_category VARCHAR(100) NOT NULL DEFAULT '' AFTER category;

@@ -55,9 +55,9 @@ export class UsersService {
   };
 
   async getNotificationPreferences(userId: number) {
-    const user = await this.userRepository.findOne({ where: { user_id: userId } });
-    if (!user) throw new NotFoundException('User not found');
-    return { preferences: { ...this.defaultNotificationPreferences, ...(user.notification_preferences ?? {}) } };
+    const vendor = await this.vendorRepository.findOne({ where: { user: { user_id: userId } } });
+    if (!vendor) throw new NotFoundException('Vendor profile not found');
+    return { preferences: { ...this.defaultNotificationPreferences, ...(vendor.notification_preferences ?? {}) } };
   }
 
   async updateNotificationPreferences(userId: number, preferences: Record<string, boolean>) {
@@ -66,11 +66,11 @@ export class UsersService {
       || keys.some((key) => typeof preferences[key] !== 'boolean')) {
       throw new BadRequestException('All notification preferences must be boolean values');
     }
-    const user = await this.userRepository.findOne({ where: { user_id: userId } });
-    if (!user) throw new NotFoundException('User not found');
-    user.notification_preferences = Object.fromEntries(keys.map((key) => [key, preferences[key]]));
-    await this.userRepository.save(user);
-    return { preferences: user.notification_preferences };
+    const vendor = await this.vendorRepository.findOne({ where: { user: { user_id: userId } } });
+    if (!vendor) throw new NotFoundException('Vendor profile not found');
+    vendor.notification_preferences = Object.fromEntries(keys.map((key) => [key, preferences[key]]));
+    await this.vendorRepository.save(vendor);
+    return { preferences: vendor.notification_preferences };
   }
 
   async getUserProfile(userId: number) {

@@ -68,6 +68,8 @@ export default function RoleSelectScreen({ navigation }: Props) {
 
       if (result.success) {
         handleOpenCloseModal();
+      } else if (result.canRegister === false) {
+        Alert.alert('NRIC already registered', result.message);
       } else {
         navigation.navigate('FirstTimeEmail', {
           role: selectedRole,

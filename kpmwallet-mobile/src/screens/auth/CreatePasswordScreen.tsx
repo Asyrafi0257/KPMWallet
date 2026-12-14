@@ -36,7 +36,10 @@ export default function CreatePasswordScreen({
       password,
     });
 
-    console.log(response.data);
+    if (response.data?.success !== true) {
+      Alert.alert('Unable to create account', response.data?.message ?? 'Please try again.');
+      return;
+    }
 
     Alert.alert(
       'Success',
@@ -51,11 +54,13 @@ export default function CreatePasswordScreen({
       ],
     );
   } catch (error) {
-    console.log('Create password error:', error);
-
+    const responseMessage = (error as any)?.response?.data?.message;
+    const message = Array.isArray(responseMessage)
+      ? responseMessage[0]
+      : responseMessage;
     Alert.alert(
-      'Server Problem',
-      'Unable to create your account. Please try again.',
+      'Unable to create account',
+      message ?? 'Unable to create your account. Please try again.',
     );
   }
 };

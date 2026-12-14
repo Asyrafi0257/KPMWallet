@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../users/user.entity';
@@ -9,6 +9,8 @@ import { OtpVerification } from "../auth/otp-verification.entity";
 import * as bcrypt from 'bcrypt';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { DataSource } from 'typeorm';
+import { randomInt } from 'node:crypto';
 
 
 @Injectable()
@@ -31,28 +33,22 @@ export class AuthService {
      private readonly jwtService: JwtService,
     @InjectRepository(Student) private readonly studentRepository: Repository<Student>,
     @InjectRepository(Vendor) private readonly vendorRepository: Repository<Vendor>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async checkLogin(nric: string, role: string) {
     this.assertSupportedRole(role);
-    const user = await this.userRepository.findOne({
-      where: { 
-        nric,
-        role
-       },
-    });
+    const user = await this.userRepository.findOne({ where: { nric: nric?.trim() } });
 
     if (!user) {
-    return {
-      success: false,
-      message: 'NRIC and Role not found',
-    };
-  }
+      return { success: false, canRegister: true, message: 'NRIC and Role not found' };
+    }
 
   if (user.role !== role) {
     return {
       success: false,
-      message: 'Role does not match',
+      canRegister: false,
+      message: 'This NRIC is already registered. Please sign in using the registered account.',
     };
   }
 
@@ -63,7 +59,8 @@ export class AuthService {
   }
 
   async sendRegistrationCode(email: string) {
-    const normalizedEmail = email.trim();
+    const normalizedEmail = email?.trim();
+    if (!normalizedEmail) throw new BadRequestException('Email is required');
     const existingUser = await this.userRepository
       .createQueryBuilder('user')
       .where('LOWER(user.email) = LOWER(:email)', { email: normalizedEmail })
@@ -73,10 +70,7 @@ export class AuthService {
       throw new BadRequestException('Email is already registered');
     }
 
-    const code = Math.floor(
-      100000 + Math.random() * 900000,
-    ).toString();
-
+    const code = randomInt(100000, 1000000).toString();
     await this.emailService.sendRegistrationCode(
       normalizedEmail,
       code,
@@ -86,6 +80,7 @@ export class AuthService {
       message: 'Registration code sent successfully',
     };
   }
+
   async createPassword(
     nric: string,
     email: string,
@@ -93,36 +88,48 @@ export class AuthService {
     password: string,
   ) {
     this.assertSupportedRole(role);
-    const existingUser = await this.userRepository.findOne({
-      where: { nric },
-    });
-
-    if (existingUser) {
-      return {
-        message: 'NRIC is already registered',
-      };
+    const normalizedNric = nric?.trim();
+    const normalizedEmail = email?.trim();
+    if (!normalizedNric || !normalizedEmail || !password) {
+      throw new BadRequestException('NRIC, email, and password are required');
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const existingNric = await manager.getRepository(User).findOne({ where: { nric: normalizedNric } });
+        if (existingNric) throw new ConflictException('NRIC is already registered');
 
-    const user = this.userRepository.create({
-      nric,
-      email,
-      role,
-      password: hashedPassword,
-    });
+        const existingEmail = await manager.getRepository(User)
+          .createQueryBuilder('user')
+          .where('LOWER(user.email) = LOWER(:email)', { email: normalizedEmail })
+          .getOne();
+        if (existingEmail) throw new ConflictException('Email is already registered');
 
-    await this.userRepository.save(user);
+        const user = await manager.getRepository(User).save(manager.getRepository(User).create({
+          nric: normalizedNric,
+          email: normalizedEmail,
+          role,
+          password: hashedPassword,
+        }));
 
-    if (role === 'Student') {
-      await this.studentRepository.save(this.studentRepository.create({ user }));
-    } else {
-      await this.vendorRepository.save(this.vendorRepository.create({ user }));
+        if (role === 'Student') {
+          await manager.getRepository(Student).save(manager.getRepository(Student).create({ user }));
+        } else {
+          await manager.getRepository(Vendor).save(manager.getRepository(Vendor).create({ user }));
+        }
+
+      });
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      const databaseError = error as { code?: string; errno?: number };
+      if (databaseError.code === 'ER_DUP_ENTRY' || databaseError.errno === 1062) {
+        throw new ConflictException('NRIC or email is already registered');
+      }
+      throw error;
     }
 
-    return {
-      message: 'Account created successfully',
-    };
+    return { success: true, message: 'Account created successfully' };
   }
   
 async login(nric: string, role: string, password: string) {
@@ -330,7 +337,7 @@ async verifyResetOtp(
   }
 
   // 3. Semak sama ada OTP sudah expired
-  if (otpRecord.expires_at.getTime() <= Date.now()) {
+  if (!otpRecord.expires_at || otpRecord.expires_at.getTime() <= Date.now()) {
     throw new BadRequestException(
       'OTP has expired. Please request a new OTP.',
     );
@@ -400,7 +407,7 @@ async resetPassword(
   }
 
   // 3. Semak tempoh sah OTP
-  if (otpRecord.expires_at.getTime() <= Date.now()) {
+  if (!otpRecord.expires_at || otpRecord.expires_at.getTime() <= Date.now()) {
     throw new BadRequestException(
       'Verification expired. Please request a new OTP.',
     );

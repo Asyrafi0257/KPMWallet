@@ -205,7 +205,7 @@ export class TransactionService {
 
       const itemIds = [...quantities.keys()];
       const products = await manager.getRepository(Item).find({
-        where: { item_id: In(itemIds), is_active: true },
+        where: { item_id: In(itemIds), is_active: true, vendor: { user: { user_id: data.userId } } },
         lock: { mode: 'pessimistic_write' },
       });
       if (products.length !== itemIds.length) {

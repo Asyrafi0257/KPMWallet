@@ -10,6 +10,18 @@ import { TransactionModule } from './transaction/transaction.module';
 import { ItemsModule } from './items/items.module';
 import { SettlementModule } from './settlement/settlement.module';
 
+const isProduction = process.env.NODE_ENV === 'production';
+const databaseConfig = {
+  host: process.env.DB_HOST ?? (isProduction ? '' : 'localhost'),
+  username: process.env.DB_USER ?? (isProduction ? '' : 'root'),
+  password: process.env.DB_PASSWORD ?? (isProduction ? '' : '1234'),
+  database: process.env.DB_NAME ?? (isProduction ? '' : 'kpmwallet'),
+};
+
+if (isProduction && Object.values(databaseConfig).some((value) => value.length === 0)) {
+  throw new Error('DB_HOST, DB_USER, DB_PASSWORD, and DB_NAME must be set in production');
+}
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -18,13 +30,14 @@ import { SettlementModule } from './settlement/settlement.module';
     
     TypeOrmModule.forRoot({
       type: 'mysql',
-      host: 'localhost',
-      port: 3306,
-      username: 'root',
-      password: '1234',
-      database: 'kpmwallet',
+      host: databaseConfig.host,
+      port: Number(process.env.DB_PORT ?? 3306),
+      username: databaseConfig.username,
+      password: databaseConfig.password,
+      database: databaseConfig.database,
+      extra: { connectionLimit: Number(process.env.DB_POOL_SIZE ?? 10) },
       autoLoadEntities: true,
-      synchronize: true,
+      synchronize: !isProduction && process.env.DB_SYNCHRONIZE !== 'false',
     }),
     AuthModule, 
     UsersModule, 

@@ -26,6 +26,15 @@ const en = {
   thisWeek: 'This Week',
   thisMonth: 'This Month',
   all: 'All',
+  'Item Eligibility Guidelines': 'Item Eligibility Guidelines',
+  Eligible: 'Eligible',
+  'Non-eligible': 'Non-eligible',
+  'Eligible Items': 'Eligible Items',
+  "Items approved for purchase using the Government Aid Wallet. These items must be related to students' educational and schooling needs.": "Items approved for purchase using the Government Aid Wallet. These items must be related to students' educational and schooling needs.",
+  'Non-Eligible Items': 'Non-Eligible Items',
+  'Items that are not approved for purchase using the Government Aid Wallet. These purchases must be made using the Parent Wallet or another permitted payment method.': 'Items that are not approved for purchase using the Government Aid Wallet. These purchases must be made using the Parent Wallet or another permitted payment method.',
+  'Info kelayakan Wallet Bantuan Asas': 'Basic Aid Wallet eligibility information',
+  Tutup: 'Close',
 };
 
 export default en;

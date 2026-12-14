@@ -3,6 +3,7 @@ import {
   Image,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -13,6 +14,11 @@ import type { AuthStackParamList } from '../../navigation/authNavigator';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
 export default function WelcomeScreen({ navigation }: Props) {
+  const { width, height } = useWindowDimensions();
+  const imageWidth = Math.max(width, height * (940 / 1672));
+  const waveBandHeight = imageWidth * (412 / 940);
+  const imageLeft = (width - imageWidth) / 2;
+
   useEffect(() => {
     const timer = setTimeout(() => {
       navigation.replace('RoleSelect');
@@ -24,11 +30,30 @@ export default function WelcomeScreen({ navigation }: Props) {
   return (
     <View style={styles.background}>
       <Image
-        source={require('../../../assets/school-payment-splash.png')}
+        source={require('../../../assets/school-payment-splash-base.png')}
         resizeMode="cover"
         style={styles.backgroundImage}
         accessibilityIgnoresInvertColors
       />
+      <View
+        pointerEvents="none"
+        style={[styles.waveWindow, { height: waveBandHeight }]}
+      >
+        <Image
+          source={require('../../../assets/school-payment-wave-band.png')}
+          resizeMode="stretch"
+          style={[
+            styles.waveBand,
+            {
+              left: imageLeft,
+              width: imageWidth,
+              height: waveBandHeight,
+              bottom: -waveBandHeight * 0.1,
+            },
+          ]}
+          accessibilityIgnoresInvertColors
+        />
+      </View>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.copy}>
           <Text style={styles.title}>
@@ -39,7 +64,6 @@ export default function WelcomeScreen({ navigation }: Props) {
             A smarter way to manage school assistance and digital payment, all in one place
           </Text>
         </View>
-
       </SafeAreaView>
     </View>
   );
@@ -58,9 +82,21 @@ const styles = StyleSheet.create({
     height: '100%',
     zIndex: 0,
   },
+  waveWindow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
+    zIndex: 1,
+  },
+  waveBand: {
+    position: 'absolute',
+    bottom: 0,
+  },
   safeArea: {
     flex: 1,
-    zIndex: 1,
+    zIndex: 2,
   },
   copy: {
     position: 'absolute',

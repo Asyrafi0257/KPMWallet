@@ -2,13 +2,15 @@ import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Item } from './item.entity';
+import { Vendor } from '../users/vendor.entity';
 
 const normalizeItemText = (value: string | null | undefined) => (value ?? '').trim().normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ');
 
-function itemIdentityKey(item: Pick<Item, 'name' | 'category'>) {
+function itemIdentityKey(item: Pick<Item, 'name' | 'category' | 'sub_category'>) {
   return JSON.stringify([
     normalizeItemText(item.name),
     normalizeItemText(item.category),
+    normalizeItemText(item.sub_category),
   ]);
 }
 
@@ -33,42 +35,46 @@ export class ItemsService implements OnModuleInit {
       .execute();
   }
 
-  async createItem(data: {
+  async createItem(userId: number, data: {
     name: string;
     stock: number;
     price: number;
     category: string;
+    sub_category: string;
     description: string;
     is_aid_eligible?: boolean;
   }) {
     return this.withItemWriteLock(async (manager) => {
+      const vendor = await this.findVendor(manager, userId);
       const name = data.name.trim();
       const newItem = { ...data, name };
-      if (await this.itemExists(newItem, undefined, manager)) {
+      if (await this.itemExists(newItem, vendor.vendor_id, undefined, manager)) {
         throw new ConflictException('Item yang sama sudah wujud dalam sistem.');
       }
       const repository = manager.getRepository(Item);
-      return repository.save(repository.create({ ...newItem, is_active: data.stock > 0, is_deleted: false }));
+      return repository.save(repository.create({ ...newItem, vendor, is_active: data.stock > 0, is_deleted: false }));
     });
   }
 
-  async updateItem(itemId: number, data: {
+  async updateItem(userId: number, itemId: number, data: {
     name: string;
     stock: number;
     price: number;
     category: string;
+    sub_category: string;
     description: string;
     is_aid_eligible?: boolean;
   }) {
     return this.withItemWriteLock(async (manager) => {
+      const vendor = await this.findVendor(manager, userId);
       const repository = manager.getRepository(Item);
-      const item = await repository.findOneBy({ item_id: itemId });
+      const item = await repository.findOne({ where: { item_id: itemId, vendor: { vendor_id: vendor.vendor_id } } });
       if (!item) throw new NotFoundException('Item not found.');
       const name = data.name.trim();
       const { is_aid_eligible: isAidEligible, ...updatedItem } = data;
       Object.assign(updatedItem, { name });
-      const identityChanged = itemIdentityKey(item) !== itemIdentityKey({ name, category: data.category });
-      if (identityChanged && await this.itemExists(updatedItem, itemId, manager)) {
+      const identityChanged = itemIdentityKey(item) !== itemIdentityKey({ name, category: data.category, sub_category: data.sub_category });
+      if (identityChanged && await this.itemExists(updatedItem, vendor.vendor_id, itemId, manager)) {
         throw new ConflictException('Item yang sama sudah digunakan oleh rekod lain.');
       }
       Object.assign(item, updatedItem, { is_active: data.stock > 0, is_deleted: false }, isAidEligible === undefined ? {} : { is_aid_eligible: isAidEligible });
@@ -76,8 +82,9 @@ export class ItemsService implements OnModuleInit {
     });
   }
 
-  async deleteItem(itemId: number) {
-    const item = await this.itemRepository.findOneBy({ item_id: itemId });
+  async deleteItem(userId: number, itemId: number) {
+    const vendor = await this.findVendor(this.dataSource.manager, userId);
+    const item = await this.itemRepository.findOne({ where: { item_id: itemId, vendor: { vendor_id: vendor.vendor_id } } });
     if (!item) throw new NotFoundException('Item not found.');
     item.is_active = false;
     item.is_deleted = true;
@@ -85,19 +92,21 @@ export class ItemsService implements OnModuleInit {
     return { success: true, item_id: itemId };
   }
 
-  async importItems(rows: Array<{
+  async importItems(userId: number, rows: Array<{
     name: string;
     stock: number;
     price: number;
     category: string;
+    sub_category: string;
     description: string;
   }>) {
     return this.withItemWriteLock(async (manager) => {
+      const vendor = await this.findVendor(manager, userId);
       const repository = manager.getRepository(Item);
-      // Match by normalized item name and category across every stored row.
+      // Match by normalized item name, category, and subcategory within this vendor's inventory.
       // Status, stock, and price do not determine whether an item already exists.
-      const existingItems = await manager.query('SELECT name, category FROM items');
-      const knownItems = new Set<string>(existingItems.map((item: Pick<Item, 'name' | 'category'>) => itemIdentityKey(item)));
+      const existingItems = await manager.query('SELECT name, category, sub_category FROM items WHERE vendor_id = ?', [vendor.vendor_id]);
+      const knownItems = new Set<string>(existingItems.map((item: Pick<Item, 'name' | 'category' | 'sub_category'>) => itemIdentityKey(item)));
       const addedRows: typeof rows = [];
       const skippedNames: string[] = [];
 
@@ -112,7 +121,7 @@ export class ItemsService implements OnModuleInit {
       }
 
       const addedItems = addedRows.length
-        ? await repository.save(addedRows.map((row) => repository.create({ ...row, is_active: row.stock > 0, is_deleted: false })))
+        ? await repository.save(addedRows.map((row) => repository.create({ ...row, vendor, is_active: row.stock > 0, is_deleted: false })))
         : [];
 
       return {
@@ -125,15 +134,25 @@ export class ItemsService implements OnModuleInit {
   }
 
   private async itemExists(
-    candidate: Pick<Item, 'name' | 'category'>,
+    candidate: Pick<Item, 'name' | 'category' | 'sub_category'>,
+    vendorId: number,
     exceptItemId: number | undefined,
     manager: EntityManager,
   ) {
     const existingItems = await manager.getRepository(Item).find({
-      select: { item_id: true, name: true, category: true },
+      where: { vendor: { vendor_id: vendorId } },
+      select: { item_id: true, name: true, category: true, sub_category: true },
     });
     const candidateKey = itemIdentityKey(candidate);
     return existingItems.some((item) => item.item_id !== exceptItemId && itemIdentityKey(item) === candidateKey);
+  }
+
+  private async findVendor(manager: EntityManager, userId: number) {
+    const vendor = await manager.getRepository(Vendor).findOne({
+      where: { user: { user_id: userId } },
+    });
+    if (!vendor) throw new NotFoundException('Vendor profile not found.');
+    return vendor;
   }
 
   private async withItemWriteLock<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
@@ -164,16 +183,19 @@ export class ItemsService implements OnModuleInit {
     }
   }
 
-  async findAll() {
+  async findAll(userId: number) {
+    const vendor = await this.findVendor(this.dataSource.manager, userId);
     return this.itemRepository.find({
-      where: { is_active: true, is_deleted: false },
+      // Keep zero-stock items visible in the vendor app so they can be shown as out of stock.
+      where: { vendor: { vendor_id: vendor.vendor_id }, is_deleted: false },
       order: { category: 'ASC', name: 'ASC' },
     });
   }
 
-  async findAllForManagement() {
+  async findAllForManagement(userId: number) {
+    const vendor = await this.findVendor(this.dataSource.manager, userId);
     return this.itemRepository.find({
-      where: { is_deleted: false },
+      where: { vendor: { vendor_id: vendor.vendor_id }, is_deleted: false },
       order: { item_id: 'ASC' },
     });
   }

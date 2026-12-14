@@ -15,9 +15,9 @@ export class OtpVerification {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, { onDelete: 'CASCADE', nullable: true })
   @JoinColumn({ name: 'user_id', referencedColumnName: 'user_id' })
-  user: User;
+  user: User | null;
 
   @Column({ length: 255 })
   otp_hash: string;
@@ -25,8 +25,8 @@ export class OtpVerification {
   @Column({ length: 30 })
   purpose: string;
 
-  @Column({ type: 'datetime' })
-  expires_at: Date;
+  @Column({ type: 'datetime', nullable: true })
+  expires_at: Date | null;
 
   @Column({ default: false })
   verified: boolean;

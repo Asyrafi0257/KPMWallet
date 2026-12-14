@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Button } from "../../components";
 import { useEffect, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
+import { useTranslation } from 'react-i18next';
 import api from "../../services/api";
 
 const formatDate = (d: Date) => {
@@ -29,6 +30,7 @@ type ShiftCloseSummary = {
 };
 
 export default function VendorSetShiftScreen() {
+    const { i18n } = useTranslation();
     const [shiftStarted, setShiftStarted] = useState(false);
     const [activeShift, setActiveShift] = useState<any>(null);
     const [showCloseModal, setShowCloseModal] = useState(false);
@@ -750,7 +752,7 @@ export default function VendorSetShiftScreen() {
                             <Text style={styles.activeShiftDate}>
                                 {(() => {
                                     const [year, month, day] = String(activeShift.date).slice(0, 10).split("-").map(Number);
-                                    return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
+                                    return new Date(year, month - 1, day).toLocaleDateString(i18n.language === 'ms' ? 'ms-MY' : 'en-GB', {
                                         weekday: "long", day: "2-digit", month: "short", year: "numeric",
                                     });
                                 })()}
