@@ -245,6 +245,7 @@ function App() {
   const [settlementsLoading, setSettlementsLoading] = useState(false)
   const [settlementsLoaded, setSettlementsLoaded] = useState(false)
   const [settlementsError, setSettlementsError] = useState('')
+  const settlementsRequestInFlight = useRef(false)
   const [settlementRefreshKey, setSettlementRefreshKey] = useState(0)
   const [settlementStartDate, setSettlementStartDate] = useState('')
   const [settlementEndDate, setSettlementEndDate] = useState('')
@@ -333,24 +334,37 @@ function App() {
   }, [notificationTargetItemId, section])
 
   useEffect(() => {
-    if (!notificationOpen || settlementsLoaded || settlementsLoading) return
+    if (!notificationOpen || settlementsLoaded || settlementsRequestInFlight.current) return
     const token = sessionStorage.getItem('bapay_access_token')
     if (!token) return
     let active = true
+    settlementsRequestInFlight.current = true
     const headers = { Authorization: `Bearer ${token}` }
-    setSettlementsLoading(true)
-    fetch(`${API_BASE_URL}/settlement/sync`, { method: 'POST', headers })
-      .then(async (response) => {
+    const loadSettlements = async () => {
+      await Promise.resolve()
+      if (!active) return
+      setSettlementsLoading(true)
+      try {
+        const syncResponse = await fetch(`${API_BASE_URL}/settlement/sync`, { method: 'POST', headers })
+        if (!syncResponse.ok) throw new Error('Unable to load settlement notifications.')
+        const response = await fetch(`${API_BASE_URL}/settlement`, { headers })
         if (!response.ok) throw new Error('Unable to load settlement notifications.')
-        const result = await fetch(`${API_BASE_URL}/settlement`, { headers })
-        if (!result.ok) throw new Error('Unable to load settlement notifications.')
-        return result.json() as Promise<SettlementResponse>
-      })
-      .then((data) => { if (active) { setSettlements(data.settlements ?? []); setSettlementSummary(data.summary ?? { total: 0, pending: 0, processing: 0, completed: 0 }); setSettlementsLoaded(true) } })
-      .catch(() => { if (active) setSettlementsLoaded(true) })
-      .finally(() => { if (active) setSettlementsLoading(false) })
-    return () => { active = false }
-  }, [notificationOpen, settlementsLoaded, settlementsLoading])
+        const data = await response.json() as SettlementResponse
+        if (active) {
+          setSettlements(data.settlements ?? [])
+          setSettlementSummary(data.summary ?? { total: 0, pending: 0, processing: 0, completed: 0 })
+          setSettlementsLoaded(true)
+        }
+      } catch {
+        if (active) setSettlementsLoaded(true)
+      } finally {
+        settlementsRequestInFlight.current = false
+        if (active) setSettlementsLoading(false)
+      }
+    }
+    void loadSettlements()
+    return () => { active = false; settlementsRequestInFlight.current = false }
+  }, [notificationOpen, settlementsLoaded])
 
   function markNotificationsRead() {
     const ids = vendorNotifications.map((notification) => notification.id)
@@ -384,16 +398,23 @@ function App() {
     const token = sessionStorage.getItem('bapay_access_token')
     if (!token) return
     let active = true
-    setShiftsLoading(true)
-    setShiftsError('')
-    fetch(`${API_BASE_URL}/shift`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (response) => {
+    const loadShifts = async () => {
+      await Promise.resolve()
+      if (!active) return
+      setShiftsLoading(true)
+      setShiftsError('')
+      try {
+        const response = await fetch(`${API_BASE_URL}/shift`, { headers: { Authorization: `Bearer ${token}` } })
         if (!response.ok) throw new Error('Tidak dapat memuatkan rekod shift.')
-        return response.json() as Promise<ShiftRecord[]>
-      })
-      .then((data) => { if (active) setShifts(Array.isArray(data) ? data : []) })
-      .catch((error: unknown) => { if (active) setShiftsError(error instanceof Error ? error.message : 'Tidak dapat memuatkan rekod shift.') })
-      .finally(() => { if (active) setShiftsLoading(false) })
+        const data = await response.json() as ShiftRecord[]
+        if (active) setShifts(Array.isArray(data) ? data : [])
+      } catch (error: unknown) {
+        if (active) setShiftsError(error instanceof Error ? error.message : 'Tidak dapat memuatkan rekod shift.')
+      } finally {
+        if (active) setShiftsLoading(false)
+      }
+    }
+    void loadShifts()
     return () => { active = false }
   }, [loggedIn])
 
@@ -402,34 +423,37 @@ function App() {
     const token = sessionStorage.getItem('bapay_access_token')
     if (!token) return
     let active = true
-    setSettlementsLoading(true)
-    setSettlementsLoaded(false)
-    setSettlementsError('')
     const headers = { Authorization: `Bearer ${token}` }
-    fetch(`${API_BASE_URL}/settlement/sync`, { method: 'POST', headers })
-      .then(async (syncResponse) => {
+    const loadSettlements = async () => {
+      await Promise.resolve()
+      if (!active) return
+      setSettlementsLoading(true)
+      setSettlementsLoaded(false)
+      setSettlementsError('')
+      try {
+        const syncResponse = await fetch(`${API_BASE_URL}/settlement/sync`, { method: 'POST', headers })
         if (!syncResponse.ok) throw new Error('Tidak dapat mengira settlement yang matang.')
         const response = await fetch(`${API_BASE_URL}/settlement`, { headers })
         if (!response.ok) throw new Error('Tidak dapat memuatkan settlement.')
-        return response.json() as Promise<SettlementResponse>
-      })
-      .then((data) => {
-        if (!active) return
-        setSettlements(Array.isArray(data.settlements) ? data.settlements : [])
-        setSettlementSummary(data.summary ?? { total: 0, pending: 0, processing: 0, completed: 0 })
-      })
-      .catch((error: unknown) => { if (active) setSettlementsError(error instanceof Error ? error.message : 'Tidak dapat memuatkan settlement.') })
-      .finally(() => { if (active) { setSettlementsLoading(false); setSettlementsLoaded(true) } })
+        const data = await response.json() as SettlementResponse
+        if (active) {
+          setSettlements(Array.isArray(data.settlements) ? data.settlements : [])
+          setSettlementSummary(data.summary ?? { total: 0, pending: 0, processing: 0, completed: 0 })
+        }
+      } catch (error: unknown) {
+        if (active) setSettlementsError(error instanceof Error ? error.message : 'Tidak dapat memuatkan settlement.')
+      } finally {
+        if (active) { setSettlementsLoading(false); setSettlementsLoaded(true) }
+      }
+    }
+    void loadSettlements()
     return () => { active = false }
   }, [loggedIn, section, settlementRefreshKey])
 
   useEffect(() => {
     if (!loggedIn) return
     const token = sessionStorage.getItem('bapay_access_token')
-    if (!token) {
-      setLoggedIn(false)
-      return
-    }
+    if (!token) return
 
     const expiresAt = getJwtExpiryMs(token)
       ?? Number(sessionStorage.getItem('bapay_token_expires_at'))
@@ -437,6 +461,8 @@ function App() {
       sessionStorage.removeItem('bapay_access_token')
       sessionStorage.removeItem('bapay_token_expires_at')
       sessionStorage.removeItem('bapay_account_name')
+      setItems([])
+      setItemsLoading(false)
       setLoggedIn(false)
       setPassword('')
       setLoginStep('email')
@@ -457,16 +483,23 @@ function App() {
     const token = sessionStorage.getItem('bapay_access_token')
     if (!token) return
     let active = true
-    setPreferencesLoading(true)
-    setPreferencesError('')
-    fetch(`${API_BASE_URL}/users/me/notification-preferences`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (response) => {
+    const loadPreferences = async () => {
+      await Promise.resolve()
+      if (!active) return
+      setPreferencesLoading(true)
+      setPreferencesError('')
+      try {
+        const response = await fetch(`${API_BASE_URL}/users/me/notification-preferences`, { headers: { Authorization: `Bearer ${token}` } })
         if (!response.ok) throw new Error('Unable to load notification preferences.')
-        return response.json() as Promise<{ preferences: Partial<NotificationPreferences> }>
-      })
-      .then((data) => { if (active) setPreferences({ ...defaultNotificationPreferences, ...data.preferences }) })
-      .catch((error: unknown) => { if (active) setPreferencesError(error instanceof Error ? error.message : 'Unable to load notification preferences.') })
-      .finally(() => { if (active) setPreferencesLoading(false) })
+        const data = await response.json() as { preferences: Partial<NotificationPreferences> }
+        if (active) setPreferences({ ...defaultNotificationPreferences, ...data.preferences })
+      } catch (error: unknown) {
+        if (active) setPreferencesError(error instanceof Error ? error.message : 'Unable to load notification preferences.')
+      } finally {
+        if (active) setPreferencesLoading(false)
+      }
+    }
+    void loadPreferences()
     return () => { active = false }
   }, [loggedIn])
 
@@ -475,14 +508,15 @@ function App() {
     const token = sessionStorage.getItem('bapay_access_token')
     if (!token) return
     let active = true
-    setTransactionsLoading(true)
-    setTransactionsError('')
-    fetch(`${API_BASE_URL}/transaction/history?period=all`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (response) => {
+    const loadTransactions = async () => {
+      await Promise.resolve()
+      if (!active) return
+      setTransactionsLoading(true)
+      setTransactionsError('')
+      try {
+        const response = await fetch(`${API_BASE_URL}/transaction/history?period=all`, { headers: { Authorization: `Bearer ${token}` } })
         if (!response.ok) throw new Error('Unable to load transactions from the database.')
-        return response.json() as Promise<ApiTransaction[]>
-      })
-      .then((data) => {
+        const data = await response.json() as ApiTransaction[]
         if (!active) return
         const latestTransactionAt = Array.isArray(data) ? data.reduce<Date | null>((latest, transaction) => {
           const createdAt = new Date(transaction.created_at)
@@ -507,19 +541,18 @@ function App() {
           }
         }) : []
         setTransactions(records)
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (active) setTransactionsError(error instanceof Error ? error.message : 'Unable to load transactions.')
-      })
-      .finally(() => { if (active) setTransactionsLoading(false) })
+      } finally {
+        if (active) setTransactionsLoading(false)
+      }
+    }
+    void loadTransactions()
     return () => { active = false }
   }, [loggedIn, transactionRefreshKey])
 
   useEffect(() => {
-    if (!loggedIn) {
-      setProfileImageUrl(null)
-      return
-    }
+    if (!loggedIn) return
     const token = sessionStorage.getItem('bapay_access_token')
     if (!token) return
     let active = true
@@ -550,23 +583,26 @@ function App() {
   }, [loggedIn])
 
   useEffect(() => {
-    if (!loggedIn) {
-      setItems([])
-      setItemsLoading(false)
-      return
-    }
+    if (!loggedIn) return
     const token = sessionStorage.getItem('bapay_access_token')
     if (!token) return
     let active = true
-    setItemsLoading(true)
-    fetch(`${API_BASE_URL}/items/manage`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(async (response) => {
+    const loadItems = async () => {
+      await Promise.resolve()
+      if (!active) return
+      setItemsLoading(true)
+      try {
+        const response = await fetch(`${API_BASE_URL}/items/manage`, { headers: { Authorization: `Bearer ${token}` } })
         if (!response.ok) throw new Error('Tidak dapat memuatkan item daripada sistem.')
-        return response.json()
-      })
-      .then((data: unknown) => { if (active && Array.isArray(data)) setItems(data.map(mapMenuItem)) })
-      .catch((error: unknown) => { if (active) setImportError(error instanceof Error ? error.message : 'Tidak dapat memuatkan item.') })
-      .finally(() => { if (active) setItemsLoading(false) })
+        const data: unknown = await response.json()
+        if (active && Array.isArray(data)) setItems(data.map(mapMenuItem))
+      } catch (error: unknown) {
+        if (active) setImportError(error instanceof Error ? error.message : 'Tidak dapat memuatkan item.')
+      } finally {
+        if (active) setItemsLoading(false)
+      }
+    }
+    void loadItems()
     return () => { active = false }
   }, [itemRefreshKey, loggedIn])
 
@@ -813,6 +849,7 @@ function App() {
       sessionStorage.setItem('bapay_token_expires_at', String(jwtExpiry ?? fallbackExpiry))
       sessionStorage.setItem('bapay_account_name', displayName)
       setAccountName(displayName)
+      setItems([])
       setLoggedIn(true)
     } catch (error) {
       setLoginError(error instanceof TypeError
@@ -827,6 +864,8 @@ function App() {
     sessionStorage.removeItem('bapay_access_token')
     sessionStorage.removeItem('bapay_token_expires_at')
     sessionStorage.removeItem('bapay_account_name')
+    setItems([])
+    setItemsLoading(false)
     setProfileImageUrl(null)
     setLoggedIn(false)
     setPassword('')
