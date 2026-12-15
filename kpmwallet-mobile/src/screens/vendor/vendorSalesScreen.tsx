@@ -59,7 +59,11 @@ export default function SalesScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.container}>
+      <ScrollView
+        style={styles.pageScroll}
+        contentContainerStyle={[styles.container, styles.scrollContent]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Page Title */}
         <Text style={styles.pageTitle}>Sales</Text>
 
@@ -77,8 +81,17 @@ export default function SalesScreen() {
               <Text style={styles.refreshText}>Try again</Text>
             </Pressable>
           </View>
-        ) : sales?.hasActiveShift ? (
+        ) : sales ? (
           <>
+            {!sales.hasActiveShift && (
+              <View style={styles.shiftNotice}>
+                <Ionicons name="information-circle-outline" size={19} color="#B45309" />
+                <Text style={styles.shiftNoticeText}>
+                  Please start a shift first to begin recording sales.
+                </Text>
+              </View>
+            )}
+
             {/* Current Sales Header */}
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
@@ -109,24 +122,26 @@ export default function SalesScreen() {
             <ActiveShiftSales sales={sales} />
           </>
         ) : (
-          /* No Active Shift */
           <View style={styles.emptyState}>
             <Ionicons
-              name="time-outline"
+              name="cloud-offline-outline"
               size={56}
               color="#94A3B8"
             />
 
             <Text style={styles.emptyTitle}>
-              No Active Shift
+              Sales unavailable
             </Text>
 
             <Text style={styles.emptyMessage}>
-              Please start a shift first to begin recording sales.
+              {error || 'Unable to load sales. Please try again.'}
             </Text>
+            <Pressable style={styles.refreshButton} onPress={() => { setLoading(true); void loadSales(); }}>
+              <Text style={styles.refreshText}>Try again</Text>
+            </Pressable>
           </View>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -137,10 +152,7 @@ function ActiveShiftSales({ sales }: { sales: CurrentShiftSales }) {
   const transactions = sales.transactions;
 
   return (
-    <ScrollView
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={styles.scrollContent}
-    >
+    <View>
       {/* Sales Summary Grid */}
       <View style={styles.grid}>
         {/* Total Sales */}
@@ -288,7 +300,13 @@ function ActiveShiftSales({ sales }: { sales: CurrentShiftSales }) {
           </View>
         </View>
       ))}
-    </ScrollView>
+      {transactions.length === 0 && (
+        <View style={styles.noTransactions}>
+          <Ionicons name="receipt-outline" size={22} color="#94A3B8" />
+          <Text style={styles.noTransactionsText}>No transactions recorded for this shift yet.</Text>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -298,8 +316,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 
-  container: {
+  pageScroll: {
     flex: 1,
+  },
+
+  container: {
+    flexGrow: 1,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 18,
     paddingTop: 16,
@@ -310,6 +332,27 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
     marginBottom: 20,
+  },
+
+  shiftNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 13,
+    backgroundColor: '#FEF3C7',
+  },
+
+  shiftNoticeText: {
+    flex: 1,
+    color: '#92400E',
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '600',
   },
 
   // Current Sales Header
@@ -395,23 +438,23 @@ const styles = StyleSheet.create({
   },
 
   totalSalesCard: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#DBEAFE',
+    backgroundColor: '#DBEAFE',
+    borderColor: '#93C5FD',
   },
 
   transactionCard: {
-    backgroundColor: '#F5F3FF',
-    borderColor: '#EDE9FE',
+    backgroundColor: '#EDE9FE',
+    borderColor: '#C4B5FD',
   },
 
   cashCard: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#DCFCE7',
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
   },
 
   qrCard: {
-    backgroundColor: '#FFF7ED',
-    borderColor: '#FFEDD5',
+    backgroundColor: '#FFEDD5',
+    borderColor: '#FDBA74',
   },
 
   cardHeader: {
@@ -435,11 +478,11 @@ const styles = StyleSheet.create({
   },
 
   totalSalesLabel: {
-    color: '#315B91',
+    color: '#1E40AF',
   },
 
   totalSalesAmount: {
-    color: '#153D70',
+    color: '#1E3A8A',
     fontSize: 23,
   },
 
@@ -566,5 +609,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     textAlign: 'right',
+  },
+
+  noTransactions: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 28,
+    paddingHorizontal: 18,
+    borderWidth: 1,
+    borderColor: '#E8ECF4',
+    borderRadius: 16,
+    backgroundColor: '#FAFBFD',
+  },
+
+  noTransactionsText: {
+    color: '#64748B',
+    fontSize: 13,
+    textAlign: 'center',
   },
 });

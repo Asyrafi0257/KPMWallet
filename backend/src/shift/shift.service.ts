@@ -269,22 +269,7 @@ async getCurrentShift(userId: number) {
 
     const trimmedSearch = search.trim();
     if (trimmedSearch) {
-      const matches = await this.dataSource
-        .getRepository(Transaction)
-        .createQueryBuilder('transaction')
-        .select('DISTINCT shift.shift_id', 'shift_id')
-        .innerJoin('transaction.shift', 'shift')
-        .innerJoin('shift.vendor', 'vendor')
-        .innerJoin('vendor.user', 'user')
-        .where('user.user_id = :userId', { userId })
-        .andWhere('shift.shift_status = :closed', { closed: 'CLOSED' })
-        .andWhere(
-          '(CAST(transaction.transaction_id AS CHAR) LIKE :search OR transaction.transaction_code LIKE :search)',
-          { search: `%${trimmedSearch}%` },
-        )
-        .getRawMany<{ shift_id: number }>();
-      const matchingIds = new Set(matches.map((row) => Number(row.shift_id)));
-      shifts = shifts.filter((shift) => matchingIds.has(shift.shift_id));
+      shifts = shifts.filter((shift) => String(shift.shift_id).includes(trimmedSearch));
     }
 
     if (shifts.length === 0) return [];

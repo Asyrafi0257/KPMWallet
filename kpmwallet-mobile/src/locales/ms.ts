@@ -210,6 +210,7 @@ const ms = {
   Refresh: 'Muat semula',
   'Please start a shift first to begin recording sales.': 'Sila mulakan syif dahulu untuk mula merekod jualan.',
   'Shift Transaction': 'Transaksi Syif',
+  'No transactions recorded for this shift yet.': 'Belum ada transaksi direkodkan untuk syif ini.',
   Successful: 'Berjaya',
   'Unable to load sales. Please try again.': 'Tidak dapat memuat jualan. Sila cuba lagi.',
   Language: 'Bahasa',

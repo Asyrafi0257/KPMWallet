@@ -52,10 +52,10 @@ type ClosedShift = {
 };
 
 const periods: Array<{ key: Period; label: string }> = [
+  { key: "all", label: "All" },
   { key: "today", label: "Today" },
   { key: "week", label: "This Week" },
   { key: "month", label: "This Month" },
-  { key: "all", label: "All" },
 ];
 const money = (value: number) => `RM ${Number(value ?? 0).toFixed(2)}`;
 
@@ -63,13 +63,19 @@ const formatDate = (value: string, language: string) => {
   const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
   if (!year || !month || !day) return "Date unavailable";
   return new Date(year, month - 1, day).toLocaleDateString(language === 'ms' ? 'ms-MY' : 'en-GB', {
-    weekday: "long", day: "2-digit", month: "short", year: "numeric",
+    weekday: "long", day: "2-digit", month: "2-digit", year: "numeric",
   });
 };
 
-const formatClosedTime = (record: ClosedShift, language: string) => record.closed_at
-  ? new Date(record.closed_at).toLocaleTimeString(language === 'ms' ? 'ms-MY' : 'en-GB', { hour: "2-digit", minute: "2-digit" })
-  : record.end_shift?.slice(0, 5) ?? "--:--";
+const formatShiftTime12Hour = (value: string | null) => {
+  const match = value?.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return "--:--";
+  const hour = Number(match[1]);
+  const minute = match[2];
+  if (hour > 23) return "--:--";
+  const period = hour >= 12 ? "PM" : "AM";
+  return `${hour % 12 || 12}:${minute} ${period}`;
+};
 
 export default function VendorTransactionScreen() {
   const navigation = useNavigation();
@@ -129,7 +135,7 @@ export default function VendorTransactionScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search transaction ID"
+            placeholder="Search shift ID"
             placeholderTextColor="#94A3B8"
             style={styles.searchInput}
             keyboardType="numeric"
@@ -178,7 +184,7 @@ export default function VendorTransactionScreen() {
             <Ionicons name="receipt-outline" size={48} color="#94A3B8" />
             <Text style={styles.emptyTitle}>No closed shifts found</Text>
             <Text style={styles.stateText}>
-              {search ? "No sales record matches that transaction ID." : "Closed shift sales records will appear here."}
+              {search ? "No closed shift matches that shift ID." : "Closed shift sales records will appear here."}
             </Text>
           </View>
         ) : (
@@ -186,27 +192,37 @@ export default function VendorTransactionScreen() {
             {records.map((record) => (
               <View key={record.shift_id}>
                 <View style={styles.shiftCard}>
-                  <View style={styles.shiftHeader}>
-                    <View style={styles.shiftHeaderLeft}>
+                    <View style={styles.shiftCardMain}>
                       <View style={styles.shiftIcon}>
-                        <Ionicons name="time-outline" size={19} color="#4F46E5" />
+                        <Ionicons name="calendar-outline" size={30} color="#FFFFFF" />
                       </View>
-                      <View style={styles.shiftTitleBlock}>
-                        <Text style={styles.shiftTitle}>Shift #{record.shift_id}</Text>
-                        <Text style={styles.shiftDate}>{formatDate(record.date, i18n.language)}</Text>
+                      <View style={styles.shiftDivider} />
+                      <View style={styles.shiftInfo}>
+                        <View style={styles.shiftInfoHeader}>
+                          <Text style={styles.shiftTitle}>SHIFT-{String(record.shift_id).padStart(2, '0')}</Text>
+                          <View style={styles.closedBadge}>
+                            <View style={styles.statusDot} />
+                            <Text style={styles.closedBadgeText}>Ended</Text>
+                          </View>
+                        </View>
+                        <View style={styles.shiftMetaRow}>
+                          <Ionicons name="calendar-outline" size={17} color="#334155" />
+                          <Text style={styles.shiftDate}>{formatDate(record.date, i18n.language)}</Text>
+                        </View>
+                        <View style={styles.shiftMetaRow}>
+                          <Ionicons name="time-outline" size={17} color="#334155" />
+                          <Text style={styles.shiftDate}>
+                            {formatShiftTime12Hour(record.start_shift)} - {formatShiftTime12Hour(record.end_shift)}
+                          </Text>
+                        </View>
                       </View>
                     </View>
-                    <View style={styles.closedBadge}>
-                      <Text style={styles.closedBadgeText}>Closed</Text>
+                    <View style={styles.cardFooter}>
+                      <Pressable accessibilityRole="button" style={({ pressed }) => [styles.detailButton, pressed && styles.buttonPressed]} onPress={() => setSelectedRecord(record)}>
+                        <Text style={styles.detailButtonText}>Detail</Text>
+                        <Ionicons name="arrow-forward" size={21} color="#0E7490" />
+                      </Pressable>
                     </View>
-                  </View>
-                  <View style={styles.closedDetailsRow}>
-                    <Text numberOfLines={1} style={styles.closedTime}>Ended at {formatClosedTime(record, i18n.language)}</Text>
-                    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.detailButton, pressed && styles.buttonPressed]} onPress={() => setSelectedRecord(record)}>
-                      <Text style={styles.detailButtonText}>Details</Text>
-                      <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
-                    </Pressable>
-                  </View>
                 {record.transactions.length > 0 && (
                   <View style={styles.cardTransactions}>
                     <View style={styles.transactionSectionHeader}>
@@ -327,21 +343,23 @@ const styles = StyleSheet.create({
   periodText: { fontSize: 12, fontWeight: "700", color: "#64748B", textAlign: "center" },
   periodTextSelected: { color: "#FFFFFF" },
   list: { paddingBottom: 30, gap: 12 },
-  shiftCard: { paddingHorizontal: 15, paddingTop: 15, borderRadius: 17, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E6EAF2", shadowColor: "#0F172A", shadowOpacity: 0.035, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
+  shiftCard: { paddingHorizontal: 14, paddingTop: 14, borderRadius: 21, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E0E7F0", shadowColor: "#0F172A", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  shiftCardMain: { minHeight: 94, flexDirection: "row", alignItems: "center", gap: 11 },
   cardTransactions: { marginTop: 3, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#E7EAF0", borderBottomLeftRadius: 17, borderBottomRightRadius: 17, backgroundColor: "#FFFFFF" },
   transactionSectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 },
-  shiftHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  shiftHeaderLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  shiftIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#EEF2FF" },
-  shiftTitleBlock: { flex: 1, marginLeft: 10 },
-  shiftTitle: { fontSize: 14, fontWeight: "800", color: "#1E1B4B" },
-  shiftDate: { marginTop: 3, fontSize: 12, color: "#64748B" },
-  closedBadge: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: "#F1F5F9" },
-  closedBadgeText: { fontSize: 10, fontWeight: "700", color: "#475569" },
-  closedDetailsRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 9, marginBottom: 10 },
-  closedTime: { flex: 1, minWidth: 0, fontSize: 12, color: "#64748B" },
-  detailButton: { minHeight: 44, minWidth: 104, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, marginLeft: 4, paddingHorizontal: 13, borderRadius: 12, backgroundColor: "#4F46E5" },
-  detailButtonText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
+  shiftIcon: { width: 60, height: 60, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "#0E7490" },
+  shiftDivider: { width: 1, height: 78, backgroundColor: "#CBD5E1" },
+  shiftInfo: { flex: 1, minWidth: 0, gap: 6 },
+  shiftInfoHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
+  shiftTitle: { flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#172554" },
+  shiftDate: { flexShrink: 1, fontSize: 12, color: "#334155" },
+  shiftMetaRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  closedBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: "#E5E7EB" },
+  statusDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#64748B" },
+  closedBadgeText: { fontSize: 12, fontWeight: "700", color: "#475569" },
+  cardFooter: { marginTop: 11, borderTopWidth: 1, borderTopColor: "#D8E0EA", alignItems: "flex-end" },
+  detailButton: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 4 },
+  detailButtonText: { fontSize: 15, fontWeight: "600", color: "#0E7490" },
   transactionsHeading: { marginBottom: 4, fontSize: 12, fontWeight: "800", color: "#64748B" },
   transactionRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   transactionInfo: { flex: 1, justifyContent: "center", gap: 3 },
