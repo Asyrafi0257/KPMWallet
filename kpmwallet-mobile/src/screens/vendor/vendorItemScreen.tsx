@@ -333,7 +333,7 @@ export default function VendorItemScreen() {
   const { i18n } = useTranslation();
   const { width } = useWindowDimensions();
   const [activeCategory, setActiveCategory] = useState('All');
-  const pageScrollRef = useRef<ScrollView>(null);
+  const pageScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [query, setQuery] = useState('');
   const [itemList, setItemList] = useState<VendorItem[]>(getVendorItems);
   const [refreshing, setRefreshing] = useState(false);

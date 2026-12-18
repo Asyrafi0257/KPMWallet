@@ -236,7 +236,6 @@ const ms = {
   'Select your preferred language.': 'Pilih bahasa pilihan anda.',
   English: 'Bahasa Inggeris',
   'Bahasa Melayu': 'Bahasa Melayu',
-  Cancel: 'Batal',
   'Home': 'Laman Utama',
   'Your student account at a glance': 'Ringkasan akaun murid anda',
   'WELCOME BACK': 'SELAMAT KEMBALI',
