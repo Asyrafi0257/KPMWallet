@@ -37,6 +37,7 @@ type MenuItemProps = {
   label: string;
   value?: string;
   onPress?: () => void;
+  last?: boolean;
 };
 
 type ProfileHeaderProps = {
@@ -77,61 +78,65 @@ function MenuItem({
   label,
   value,
   onPress,
+  last = false,
 }: MenuItemProps) {
   const { width } = useWindowDimensions();
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.menuItem,
-        pressed && styles.menuItemPressed,
-      ]}
-    >
-      <View
-        style={[
-          styles.menuIconBox,
-          {
-            width: Math.min(width * 0.105, 40),
-            height: Math.min(width * 0.105, 40),
-          },
+    <View>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.menuItem,
+          pressed && styles.menuItemPressed,
         ]}
       >
-        <Ionicons
-          name={icon}
-          size={Math.min(width * 0.055, 22)}
-          color="#1565d8"
-        />
-      </View>
+        <View
+          style={[
+            styles.menuIconBox,
+            {
+              width: Math.min(width * 0.105, 40),
+              height: Math.min(width * 0.105, 40),
+            },
+          ]}
+        >
+          <Ionicons
+            name={icon}
+            size={Math.min(width * 0.055, 22)}
+            color="#1565d8"
+          />
+        </View>
 
-      <Text
-        style={[
-          styles.menuLabel,
-          { fontSize: Math.min(width * 0.042, 16) },
-        ]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-
-      {value ? (
         <Text
           style={[
-            styles.menuValue,
-            { fontSize: Math.min(width * 0.037, 14) },
+            styles.menuLabel,
+            { fontSize: Math.min(width * 0.042, 16) },
           ]}
           numberOfLines={1}
         >
-          {value}
+          {label}
         </Text>
-      ) : null}
 
-      <Ionicons
-        name="chevron-forward"
-        size={Math.min(width * 0.055, 22)}
-        color="#9aa8c2"
-      />
-    </Pressable>
+        {value ? (
+          <Text
+            style={[
+              styles.menuValue,
+              { fontSize: Math.min(width * 0.037, 14) },
+            ]}
+            numberOfLines={1}
+          >
+            {value}
+          </Text>
+        ) : null}
+
+        <Ionicons
+          name="chevron-forward"
+          size={Math.min(width * 0.055, 22)}
+          color="#9aa8c2"
+        />
+      </Pressable>
+      {!last && <View style={styles.menuItemDivider} />}
+    </View>
   );
 }
 
@@ -375,6 +380,7 @@ export default function Screen() {
                   icon="lock-closed-outline"
                   label="Change password"
                   onPress={handleChangePassword}
+                  last
                 />
               </View>
 
@@ -398,6 +404,7 @@ export default function Screen() {
                       : 'English'
                   }
                   onPress={() => setLanguageModalVisible(true)}
+                  last
                 />
               </View>
             </View>
@@ -510,7 +517,7 @@ const styles = StyleSheet.create({
 
   sheet: {
     flexGrow: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#F8FAFC',
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
     alignItems: 'center',
@@ -564,6 +571,10 @@ const styles = StyleSheet.create({
 
   menuGroup: {
     marginTop: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E8EDF4',
+    borderRadius: 16,
     backgroundColor: '#ffffff',
   },
 
@@ -571,10 +582,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 14,
-    paddingHorizontal: 4,
+    paddingHorizontal: 16,
     backgroundColor: '#ffffff',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#D9DEE8',
+  },
+
+  menuItemDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 16,
+    backgroundColor: '#D9DEE8',
   },
 
   menuItemPressed: {

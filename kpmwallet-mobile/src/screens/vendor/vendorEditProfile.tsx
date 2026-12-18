@@ -514,7 +514,7 @@ const COLORS = {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#F8FAFC',
   },
 
   /* Header */
@@ -599,7 +599,7 @@ const styles = StyleSheet.create({
 
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#F8FAFC',
   },
 
   scroll: {
@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#F8FAFC',
   },
 
   loadingText: {

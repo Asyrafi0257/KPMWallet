@@ -1,12 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import {
   Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
+  TextInput as NativeTextInput,
 
 
   View,
@@ -48,6 +51,10 @@ export default function VendorCheckoutScreen() {
   const [transactionDate, setTransactionDate] = useState(new Date());
   const [savedTransaction, setSavedTransaction] = useState<SavedTransaction | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [scannerConnected, setScannerConnected] = useState(false);
+  const [scannerInput, setScannerInput] = useState('');
+  const scannerIdleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const total = useMemo(
     () => params.cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
@@ -56,6 +63,50 @@ export default function VendorCheckoutScreen() {
   const received = Number(amountReceived) || 0;
   const change = Math.max(0, received - total);
   const canConfirm = Boolean(paymentMethod) && received >= total;
+
+  const selectPaymentMethod = (method: PaymentMethod) => {
+    setPaymentMethod(method);
+    if (method === 'QR') {
+      setAmountReceived(total.toFixed(2));
+      return;
+    }
+    setAmountReceived('');
+  };
+
+  const handleConfirmPayment = () => {
+    Keyboard.dismiss();
+    if (paymentMethod === 'QR') {
+      setScannerConnected(false);
+      setScannerInput('');
+      setQrModalVisible(true);
+      return;
+    }
+    void confirmPayment();
+  };
+
+  const handleScannerInput = (value: string) => {
+    setScannerInput(value);
+    if (!value) return;
+
+    setScannerConnected(true);
+    if (scannerIdleTimer.current) clearTimeout(scannerIdleTimer.current);
+    scannerIdleTimer.current = setTimeout(() => setScannerConnected(false), 30_000);
+  };
+
+  const handleQrScan = (value: string) => {
+    const scannedValue = value.trim().toUpperCase();
+    setScannerInput('');
+    if (scannedValue !== 'KPMWALLET:AID') {
+      Alert.alert('Invalid QR code', 'Please scan a valid student wallet QR code.');
+      return;
+    }
+    setQrModalVisible(false);
+    void confirmPayment();
+  };
+
+  useEffect(() => () => {
+    if (scannerIdleTimer.current) clearTimeout(scannerIdleTimer.current);
+  }, []);
 
   const confirmPayment = async () => {
     if (!paymentMethod || !canConfirm || submitting) return;
@@ -222,7 +273,7 @@ export default function VendorCheckoutScreen() {
           <Text style={styles.sectionTitle}>Choose payment method</Text>
           <View style={styles.methodRow}>
             <Pressable
-              onPress={() => setPaymentMethod('QR')}
+              onPress={() => selectPaymentMethod('QR')}
               accessibilityRole="button"
               accessibilityState={{ selected: paymentMethod === 'QR' }}
               style={[styles.methodCard, paymentMethod === 'QR' && styles.methodSelected]}
@@ -235,7 +286,7 @@ export default function VendorCheckoutScreen() {
               {paymentMethod === 'QR' && <Ionicons name="checkmark-circle" size={19} color="#1769E0" style={styles.methodCheck} />}
             </Pressable>
             <Pressable
-              onPress={() => setPaymentMethod('Cash')}
+              onPress={() => selectPaymentMethod('Cash')}
               accessibilityRole="button"
               accessibilityState={{ selected: paymentMethod === 'Cash' }}
               style={[styles.methodCard, paymentMethod === 'Cash' && styles.methodSelected]}
@@ -249,16 +300,14 @@ export default function VendorCheckoutScreen() {
             </Pressable>
           </View>
 
-          {paymentMethod && (
+          {paymentMethod === 'Cash' && (
             <View style={styles.receivedCard}>
               <View style={styles.cardHeading}>
                 <Text style={styles.cardTitle}>Amount received</Text>
                 <Text style={styles.requiredLabel}>Required</Text>
               </View>
               <Text style={styles.receivedHelp}>
-                {paymentMethod === 'Cash'
-                  ? 'Enter the cash amount handed over by the customer.'
-                  : 'Enter the amount confirmed as received by QR payment.'}
+                Enter the cash amount handed over by the customer.
               </Text>
               <View style={styles.amountInputWrap}>
                 <Text style={styles.currencyPrefix}>RM</Text>
@@ -278,7 +327,7 @@ export default function VendorCheckoutScreen() {
               {received > 0 && received < total && (
                 <Text style={styles.shortfallText}>Still due {money(total - received)}</Text>
               )}
-              {paymentMethod === 'Cash' && received >= total && received > 0 && (
+              {received >= total && received > 0 && (
                 <View style={styles.changeRow}>
                   <Text style={styles.changeLabel}>Change to return</Text>
                   <Text style={styles.changeValue}>{money(change)}</Text>
@@ -295,7 +344,7 @@ export default function VendorCheckoutScreen() {
           </View>
           <Pressable
             disabled={!canConfirm || submitting}
-            onPress={() => { Keyboard.dismiss(); void confirmPayment(); }}
+            onPress={handleConfirmPayment}
             style={[styles.primaryButton, (!canConfirm || submitting) && styles.disabledButton]}
           >
             <Text style={styles.primaryButtonText}>{submitting ? 'Recording payment…' : 'Confirm payment'}</Text>
@@ -303,12 +352,71 @@ export default function VendorCheckoutScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={qrModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrModalVisible(false)}
+      >
+        <View style={styles.qrModalOverlay}>
+          <View style={styles.qrModal}>
+            <NativeTextInput
+              autoFocus
+              value={scannerInput}
+              onChangeText={handleScannerInput}
+              onSubmitEditing={({ nativeEvent }) => handleQrScan(nativeEvent.text)}
+              showSoftInputOnFocus={false}
+              blurOnSubmit={false}
+              autoCapitalize="characters"
+              style={styles.scannerInput}
+              accessibilityLabel="QR scanner input"
+            />
+            <Text style={styles.qrModalTitle}>QR PAY</Text>
+            <View style={styles.qrModalIcon}>
+              <Ionicons name="qr-code-outline" size={52} color="#1769E0" />
+            </View>
+            <Text style={styles.qrModalInstructions}>
+              Scan the QR code on the student card to confirm the payment.
+            </Text>
+
+            <View style={styles.scannerRow}>
+              <View style={styles.scannerIcon}>
+                <Ionicons name="bluetooth" size={24} color="#1769E0" />
+              </View>
+              <View style={styles.scannerDetails}>
+                <Text style={styles.scannerTitle}>Bluetooth Scanner</Text>
+                <Text style={styles.scannerSubtitle}>Bluetooth scanner status</Text>
+              </View>
+              <View style={styles.connectionStatus}>
+                <View style={[styles.connectionStatusDot, scannerConnected ? styles.connectionStatusDotConnected : styles.connectionStatusDotDisconnected]} />
+                <Text style={[styles.connectionStatusText, scannerConnected ? styles.connectionStatusTextConnected : styles.connectionStatusTextDisconnected]}>
+                  {scannerConnected ? 'Connected' : 'Disconnected'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.waitingStatus}>
+              <ActivityIndicator size="small" color="#1769E0" />
+              <Text style={styles.waitingStatusText}>Waiting for scan</Text>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              style={styles.qrCancelButton}
+              onPress={() => setQrModalVisible(false)}
+            >
+              <Text style={styles.qrCancelButtonText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  safeArea: { flex: 1, backgroundColor: '#F8FAFC' },
   flex: { flex: 1 },
   header: { minHeight: 74, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#EDF0F5' },
   backButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#F1F4F8', alignItems: 'center', justifyContent: 'center' },
@@ -361,7 +469,7 @@ const styles = StyleSheet.create({
   successTitle: { marginTop: 22, color: '#1B2C48', fontSize: 21, fontWeight: '800', textAlign: 'center' },
   successCopy: { marginTop: 8, color: '#718099', fontSize: 14 },
   successChange: { marginTop: 10, color: '#269260', fontSize: 13, fontWeight: '700' },
-  receiptSafeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  receiptSafeArea: { flex: 1, backgroundColor: '#F8FAFC' },
   receiptScroll: { flex: 1 },
   receiptPage: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20 },
   receiptFooter: { paddingHorizontal: 20, paddingTop: 11, paddingBottom: 12, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E9EDF3' },
@@ -390,4 +498,26 @@ const styles = StyleSheet.create({
   receiptThanksText: { color: '#1769E0', fontSize: 12, fontWeight: '800' },
   nextCustomerButton: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 16, backgroundColor: '#1769E0' },
   nextCustomerText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  qrModalOverlay: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(15, 23, 42, 0.55)' },
+  qrModal: { width: '100%', maxWidth: 480, alignSelf: 'center', padding: 22, borderRadius: 22, backgroundColor: '#FFFFFF' },
+  scannerInput: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+  qrModalTitle: { color: '#1B2C48', fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: 0.6 },
+  qrModalIcon: { width: 82, height: 82, marginTop: 17, marginBottom: 14, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: '#EAF2FF' },
+  qrModalInstructions: { color: '#52627A', fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  scannerRow: { marginTop: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 15, backgroundColor: '#FBFCFE' },
+  scannerIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#EAF2FF' },
+  scannerDetails: { flex: 1 },
+  scannerTitle: { color: '#263852', fontSize: 12, fontWeight: '700' },
+  scannerSubtitle: { marginTop: 3, color: '#8290A5', fontSize: 10, lineHeight: 14 },
+  connectionStatus: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  connectionStatusDot: { width: 8, height: 8, borderRadius: 4 },
+  connectionStatusDotConnected: { backgroundColor: '#22A06B' },
+  connectionStatusDotDisconnected: { backgroundColor: '#DC2626' },
+  connectionStatusText: { fontSize: 10, fontWeight: '700' },
+  connectionStatusTextConnected: { color: '#168454' },
+  connectionStatusTextDisconnected: { color: '#DC2626' },
+  waitingStatus: { marginTop: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  waitingStatusText: { color: '#52627A', fontSize: 13, fontWeight: '600' },
+  qrCancelButton: { minWidth: 130, minHeight: 48, marginTop: 20, paddingHorizontal: 24, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#F1F4F8' },
+  qrCancelButtonText: { color: '#52627A', fontSize: 13, fontWeight: '700' },
 });

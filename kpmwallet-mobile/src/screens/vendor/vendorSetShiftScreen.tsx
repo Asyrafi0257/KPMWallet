@@ -924,7 +924,7 @@ export default function VendorSetShiftScreen() {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: "#FFFFFF",
+        backgroundColor: "#F8FAFC",
     },
     container: {
         flex: 1,

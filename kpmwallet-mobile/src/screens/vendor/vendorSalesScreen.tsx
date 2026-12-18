@@ -313,7 +313,7 @@ function ActiveShiftSales({ sales }: { sales: CurrentShiftSales }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
   },
 
   pageScroll: {
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
 
   container: {
     flexGrow: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     paddingHorizontal: 18,
     paddingTop: 16,
   },
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
   },
 
   totalSalesLabel: {
-    color: '#1E40AF',
+    color: '#000000',
   },
 
   totalSalesAmount: {

@@ -1,6 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { LocalizedText as Text } from '../../components/LocalizedText';
 import {
+  Animated,
   ScrollView,
   RefreshControl,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   Pressable,
   useWindowDimensions,
   Modal,
+  type GestureResponderEvent,
 } from 'react-native';
 import { LocalizedTextInput as TextInput } from '../../components/LocalizedTextInput';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -132,14 +134,174 @@ function getClothingSubcategory(rawCategory: unknown, itemText: string): string 
 
 const formatPrice = (price: number) => `RM ${price.toFixed(2)}`;
 
-function mapItemFromApi(raw: any): VendorItem {
-  const visualByCategory: Record<Category, Pick<VendorItem, 'icon' | 'tint' | 'background'>> = {
-    'Food & Drink': { icon: 'fast-food-outline', tint: '#E68132', background: '#FFF1E5' },
-    Snacks: { icon: 'gift-outline', tint: '#D59B20', background: '#FFF7DF' },
-    Stationery: { icon: 'book-outline', tint: '#7663C8', background: '#F0EDFF' },
-    Clothing: { icon: 'shirt-outline', tint: '#287A6A', background: '#E8F6F2' },
-    Other: { icon: 'pricetag-outline', tint: '#64748B', background: '#F1F5F9' },
+function SwipeableCartItem({
+  item,
+  quantity,
+  onUpdateQuantity,
+  onRemove,
+}: {
+  item: VendorItem;
+  quantity: number;
+  onUpdateQuantity: (change: number) => void;
+  onRemove: () => void;
+}) {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const openOffset = useRef(0);
+  const swipeDistance = 100;
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const dragOffset = useRef(0);
+  const swipeStarted = useRef(false);
+
+  const handleTouchStart = (event: GestureResponderEvent) => {
+    touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+    dragOffset.current = openOffset.current;
+    swipeStarted.current = false;
   };
+
+  const handleTouchMove = (event: GestureResponderEvent) => {
+    if (!touchStart.current) return;
+    const dx = event.nativeEvent.pageX - touchStart.current.x;
+    const dy = event.nativeEvent.pageY - touchStart.current.y;
+    if (Math.abs(dx) <= 5 || Math.abs(dx) <= Math.abs(dy) * 0.7) return;
+
+    swipeStarted.current = true;
+    dragOffset.current = Math.max(-swipeDistance, Math.min(0, openOffset.current + dx));
+    translateX.setValue(dragOffset.current);
+    event.stopPropagation();
+  };
+
+  const finishSwipe = () => {
+    touchStart.current = null;
+    if (!swipeStarted.current) return;
+    swipeStarted.current = false;
+    openOffset.current = dragOffset.current < -50 ? -swipeDistance : 0;
+    Animated.spring(translateX, {
+      toValue: openOffset.current,
+      useNativeDriver: true,
+      bounciness: 0,
+    }).start();
+  };
+
+  return (
+    <View
+      style={styles.cartSwipeContainer}
+      onTouchStartCapture={handleTouchStart}
+      onTouchMoveCapture={handleTouchMove}
+      onTouchEndCapture={finishSwipe}
+      onTouchCancelCapture={finishSwipe}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${item.name} from cart`}
+        onPress={onRemove}
+        style={styles.cartRemoveAction}
+      >
+        <Ionicons name="trash-outline" size={19} color="#FFFFFF" />
+        <Text style={styles.cartRemoveText}>Remove</Text>
+      </Pressable>
+      <Animated.View
+        style={[styles.cartItemRow, { transform: [{ translateX }] }]}
+      >
+        <View style={[styles.itemIcon, styles.cartItemIcon, { backgroundColor: item.background }]}>
+          <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={20} color={item.tint} />
+        </View>
+        <View style={styles.cartItemInfo}>
+          <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.itemDetail}>{formatPrice(item.price)} each</Text>
+        </View>
+        <View style={styles.quantityControl}>
+          <Pressable onPress={() => onUpdateQuantity(-1)} style={styles.quantityButton} accessibilityRole="button" accessibilityLabel={`Remove one ${item.name}`}>
+            <Ionicons name="remove" size={16} color="#1769E0" />
+          </Pressable>
+          <Text style={styles.quantityText}>{quantity}</Text>
+          <Pressable onPress={() => onUpdateQuantity(1)} disabled={quantity >= item.stock} style={[styles.quantityButton, quantity >= item.stock && styles.quantityButtonDisabled]} accessibilityRole="button" accessibilityLabel={`Add one ${item.name}`}>
+            <Ionicons name="add" size={16} color="#1769E0" />
+          </Pressable>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+const categoryVisuals: Record<string, Pick<VendorItem, 'icon' | 'tint' | 'background'>> = {
+  'Food & Drink': { icon: 'fast-food-outline', tint: '#E68132', background: '#FFF1E5' },
+  Snacks: { icon: 'ice-cream-outline', tint: '#D59B20', background: '#FFF7DF' },
+  Stationery: { icon: 'book-outline', tint: '#7663C8', background: '#F0EDFF' },
+  Clothing: { icon: 'shirt-outline', tint: '#287A6A', background: '#E8F6F2' },
+  Other: { icon: 'pricetag-outline', tint: '#64748B', background: '#F1F5F9' },
+};
+
+function getCategoryVisual(category: string) {
+  return categoryVisuals[normalizeCategory(category, '')] ?? categoryVisuals.Other;
+}
+
+const extraCategoryVisuals: Array<{ matches: RegExp; visual: Pick<VendorItem, 'icon' | 'tint' | 'background'> }> = [
+  { matches: /souvenir|cenderamata/i, visual: { icon: 'gift-outline', tint: '#B45F93', background: '#FCEAF4' } },
+  { matches: /boarding|asrama/i, visual: { icon: 'business-outline', tint: '#367A9B', background: '#E5F3F8' } },
+  { matches: /equipment|kelengkapan/i, visual: { icon: 'construct-outline', tint: '#64748B', background: '#E8EDF4' } },
+  { matches: /book|buku|reading/i, visual: { icon: 'library-outline', tint: '#7663C8', background: '#F0EDFF' } },
+  { matches: /paper|kertas|printed|cetakan/i, visual: { icon: 'document-text-outline', tint: '#4F7D97', background: '#E9F3F8' } },
+];
+
+const additionalCategoryIcons = [
+  'restaurant-outline', 'basketball-outline', 'medkit-outline', 'briefcase-outline',
+  'cube-outline', 'hammer-outline', 'build-outline', 'school-outline',
+  'water-outline', 'bus-outline', 'football-outline', 'flask-outline',
+];
+
+function getUniqueCategoryVisual(category: string, usedIcons: Set<string>, items: VendorItem[] = []) {
+  const categoryVisual = extraCategoryVisuals.find(({ matches }) => matches.test(category))?.visual ?? getCategoryVisual(category);
+  const boardingItem = /boarding|asrama/i.test(category)
+    ? items.find((item) => item.icon !== categoryVisuals.Other.icon) ?? items[0]
+    : undefined;
+  const preferred = boardingItem
+    ? { ...categoryVisual, icon: boardingItem.icon, tint: boardingItem.tint }
+    : categoryVisual;
+  const icon = usedIcons.has(preferred.icon)
+    ? additionalCategoryIcons.find((candidate) => !usedIcons.has(candidate)) ?? preferred.icon
+    : preferred.icon;
+  usedIcons.add(icon);
+  return { ...preferred, icon };
+}
+
+function getCategoryCardColor(index: number) {
+  const hue = (index * 137.508) % 360;
+  const saturation = 0.48;
+  const lightness = 0.84;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const hueSegment = hue / 60;
+  const secondary = chroma * (1 - Math.abs((hueSegment % 2) - 1));
+  const [red, green, blue] = hueSegment < 1 ? [chroma, secondary, 0]
+    : hueSegment < 2 ? [secondary, chroma, 0]
+      : hueSegment < 3 ? [0, chroma, secondary]
+        : hueSegment < 4 ? [0, secondary, chroma]
+          : hueSegment < 5 ? [secondary, 0, chroma]
+            : [chroma, 0, secondary];
+  const toHex = (value: number) => Math.round((value + lightness - chroma / 2) * 255).toString(16).padStart(2, '0');
+  return `#${toHex(red)}${toHex(green)}${toHex(blue)}`;
+}
+
+function getProductIcon(name: string, detail: string, fallbackIcon: string) {
+  const productText = `${name} ${detail}`.toLocaleLowerCase();
+  const productIconRules: Array<{ matches: RegExp; icon: string }> = [
+    { matches: /cadar|selimut|bantal|bedsheets?|blankets?|pillows?|mattress|tilam|bedding/, icon: 'bed-outline' },
+    { matches: /water|air mineral|bottle/, icon: 'water-outline' },
+    { matches: /milo|coffee|kopi|tea|teh|juice|jus|milk|susu|beverage/, icon: 'cafe-outline' },
+    { matches: /calculator|kalkulator/, icon: 'calculator-outline' },
+    { matches: /pencils?|pens?|markers?|highlighters?|erasers?|rulers?|alat tulis/, icon: 'pencil-outline' },
+    { matches: /books?|buku|novel|textbook|reading/, icon: 'book-outline' },
+    { matches: /paper|kertas|folder|file|document|cetakan/, icon: 'document-text-outline' },
+    { matches: /shirts?|baju|uniform|pakaian|jersey|hoodie/, icon: 'shirt-outline' },
+    { matches: /shoes|kasut|socks?|stokin|footwear/, icon: 'footsteps-outline' },
+    { matches: /backpack|back pack|school bag|beg sekolah|bag/, icon: 'bag-outline' },
+    { matches: /basketball|football|bola|sports?/, icon: 'basketball-outline' },
+    { matches: /snacks?|snek|chips|crisps|biscuits?|cookies?|candy|sweets?|chocolate|keropok/, icon: 'ice-cream-outline' },
+    { matches: /food|makanan|rice|nasi|noodles?|mee|bread|roti|kuih/, icon: 'fast-food-outline' },
+  ];
+  return productIconRules.find((rule) => rule.matches.test(productText))?.icon ?? fallbackIcon;
+}
+
+function mapItemFromApi(raw: any): VendorItem {
   const name = String(raw.name ?? '');
   const detail = String(raw.description ?? '');
   const categoryName = String(raw.category ?? '').trim();
@@ -148,14 +310,8 @@ function mapItemFromApi(raw: any): VendorItem {
   const subcategory = String(raw.sub_category ?? '').trim() || (visualCategory === 'Clothing'
     ? getClothingSubcategory(raw.category, `${name} ${detail}`)
     : 'Other');
-  const visual = visualByCategory[visualCategory];
-  const icon = name.toLowerCase().includes('water')
-    ? 'water-outline'
-    : name.toLowerCase().includes('milo')
-      ? 'cafe-outline'
-      : name.toLowerCase().includes('pen')
-        ? 'pencil-outline'
-        : visual.icon;
+  const visual = categoryVisuals[visualCategory];
+  const icon = getProductIcon(name, detail, visual.icon);
 
   return {
     id: String(raw.item_id),
@@ -177,11 +333,13 @@ export default function VendorItemScreen() {
   const { i18n } = useTranslation();
   const { width } = useWindowDimensions();
   const [activeCategory, setActiveCategory] = useState('All');
+  const pageScrollRef = useRef<ScrollView>(null);
   const [query, setQuery] = useState('');
   const [itemList, setItemList] = useState<VendorItem[]>(getVendorItems);
   const [refreshing, setRefreshing] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartVisible, setCartVisible] = useState(false);
+  const [cartInfoVisible, setCartInfoVisible] = useState(false);
   const [aidInfoVisible, setAidInfoVisible] = useState(false);
 
   const refreshItems = useCallback(async () => {
@@ -204,16 +362,6 @@ export default function VendorItemScreen() {
     void refreshItems();
   }, [refreshItems]));
 
-  const filteredItems = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return itemList.filter((item) => {
-      const matchesCategory = activeCategory === 'All' || getCategoryGroupKey(item.category) === activeCategory;
-      const matchesSearch = !normalizedQuery ||
-        `${item.name} ${item.detail} ${item.category} ${item.subcategory}`.toLowerCase().includes(normalizedQuery);
-      return matchesCategory && matchesSearch;
-    });
-  }, [activeCategory, itemList, query]);
-
   const categoryGroups = [...new Set(itemList.map((item) => item.category.trim()).filter(Boolean))]
     .reduce<Array<{ key: string; category: string; values: string[] }>>((groups, category) => {
       const key = getCategoryGroupKey(category);
@@ -223,22 +371,41 @@ export default function VendorItemScreen() {
       return groups;
     }, [])
     .sort((first, second) => getCategoryLabel(first.category, i18n.language).localeCompare(getCategoryLabel(second.category, i18n.language)));
-  const categories = [{ key: 'All', category: 'All', values: [] }, ...categoryGroups];
-  const visibleCategories = activeCategory === 'All' ? categoryGroups : categoryGroups.filter((group) => group.key === activeCategory);
-  const listGroups = visibleCategories.map((categoryGroup) => {
-    const categoryItems = filteredItems.filter((item) => categoryGroup.values.includes(item.category));
-    const subcategories = [...new Set(categoryItems.map((item) => item.subcategory || 'Other'))]
-      .sort((first, second) => first.localeCompare(second));
-    return {
-      heading: categoryGroup.category,
-      subgroups: subcategories.map((subcategory) => ({
-        heading: subcategory,
-        items: categoryItems
-          .filter((item) => (item.subcategory || 'Other') === subcategory)
-          .sort((first, second) => first.name.localeCompare(second.name)),
-      })),
-    };
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredItems = itemList.filter((item) => {
+    const matchesCategory = activeCategory === 'All' || getCategoryGroupKey(item.category) === activeCategory;
+    const matchesSearch = !normalizedQuery ||
+      `${item.name} ${item.detail} ${item.category} ${item.subcategory}`.toLowerCase().includes(normalizedQuery);
+    return matchesCategory && matchesSearch;
   });
+  const mainCategoryCards = categoryGroups.map((group) => {
+    const items = itemList.filter((item) => getCategoryGroupKey(item.category) === group.key);
+    const matchesSearch = !normalizedQuery ||
+      getCategoryLabel(group.category, i18n.language).toLowerCase().includes(normalizedQuery) ||
+      items.some((item) => `${item.name} ${item.detail} ${item.subcategory}`.toLowerCase().includes(normalizedQuery));
+    return { ...group, items, matchesSearch };
+  }).filter((group) => group.matchesSearch);
+  const usedCategoryIcons = new Set<string>();
+  const mainCategoryCardsWithVisual = mainCategoryCards.map((category) => ({
+    ...category,
+    visual: getUniqueCategoryVisual(category.category, usedCategoryIcons, category.items),
+  }));
+  const selectedCategoryGroup = categoryGroups.find((group) => group.key === activeCategory);
+  const subcategoryGroups = [...new Set(filteredItems.map((item) => item.subcategory || 'Other'))]
+    .sort((first, second) => first.localeCompare(second))
+    .map((subcategory) => ({
+      name: subcategory,
+      items: filteredItems
+        .filter((item) => (item.subcategory || 'Other') === subcategory)
+        .sort((first, second) => first.name.localeCompare(second.name)),
+    }));
+  const listGroups = selectedCategoryGroup ? [{
+    heading: selectedCategoryGroup.category,
+    subgroups: subcategoryGroups.map((subcategory) => ({
+      heading: subcategory.name,
+      items: subcategory.items,
+    })),
+  }] : [];
   const cartItems = itemList.filter((item) => (cart[item.id] ?? 0) > 0);
   const cartCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
   const cartTotal = cartItems.reduce((total, item) => total + item.price * cart[item.id], 0);
@@ -258,14 +425,42 @@ export default function VendorItemScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
+        ref={pageScrollRef}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshItems()} />}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingHorizontal: Math.min(width * 0.055, 24) }]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topLine}>
-          <View>
-            <Text style={styles.title}>Items</Text>
+          <View style={styles.titleLine}>
+            {activeCategory !== 'All' && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back to categories"
+                onPress={() => {
+                  setActiveCategory('All');
+                  pageScrollRef.current?.scrollTo({ y: 0, animated: false });
+                }}
+                style={styles.categoryBackButton}
+              >
+                <Ionicons name="chevron-back" size={23} color="#152746" />
+              </Pressable>
+            )}
+            <Text style={[styles.title, activeCategory !== 'All' && styles.categoryPageTitle]} numberOfLines={activeCategory === 'All' ? 1 : undefined}>
+              {activeCategory === 'All' ? 'Items' : getCategoryLabel(selectedCategoryGroup?.category ?? activeCategory, i18n.language)}
+            </Text>
+            {activeCategory === 'All' && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Info kelayakan Wallet Bantuan Asas"
+                onPress={() => setAidInfoVisible(true)}
+                style={({ pressed }) => [styles.aidInfoButton, pressed && styles.aidInfoButtonPressed]}
+              >
+                {({ pressed }) => (
+                  <Ionicons name="information-circle-outline" size={21} color={pressed ? '#111827' : '#7B8798'} />
+                )}
+              </Pressable>
+            )}
           </View>
           <View style={styles.headerActions}>
             <Pressable accessibilityRole="button" accessibilityLabel={`View cart, ${cartCount} items`} onPress={() => setCartVisible(true)} style={styles.addButton}>
@@ -276,17 +471,11 @@ export default function VendorItemScreen() {
                 </View>
               )}
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Info kelayakan Wallet Bantuan Asas"
-              onPress={() => setAidInfoVisible(true)}
-              style={styles.aidInfoButton}
-            >
-              <Ionicons name="information-circle-outline" size={21} color="#111827" />
-            </Pressable>
           </View>
         </View>
-        <Text style={styles.subtitle}>Browse and manage your products</Text>
+        <Text style={styles.subtitle}>
+          {activeCategory === 'All' ? 'Browse and manage your products' : 'Browse products by subcategory'}
+        </Text>
 
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={20} color="#8290A5" />
@@ -306,32 +495,44 @@ export default function VendorItemScreen() {
           )}
         </View>
 
-        <View style={styles.filterRow}>
-          <ScrollView style={styles.categoryScroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
-            {categories.map((category, categoryIndex) => {
-              const selected = activeCategory === category.key;
-              return (
-                <Pressable
-                  key={`${category.key}-${categoryIndex}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => setActiveCategory(category.key)}
-                  style={[styles.categoryChip, selected && styles.categoryChipSelected]}
-                >
-                  <Text style={[styles.categoryText, selected && styles.categoryTextSelected]}>{category.key === 'All' ? 'All' : getCategoryLabel(category.category, i18n.language)}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        <View style={styles.listHeading}>
-          <Text style={styles.sectionTitle}>{activeCategory === 'All'
-            ? 'All products'
-            : getCategoryLabel(categoryGroups.find((group) => group.key === activeCategory)?.category ?? activeCategory, i18n.language)}</Text>
-          <Text style={styles.itemCount}>{filteredItems.length} items</Text>
-        </View>
-
+        {activeCategory === 'All' ? (
+          <>
+            <View style={styles.listHeading}>
+              <Text style={styles.sectionTitle}>Category</Text>
+              <Text style={styles.itemCount}>{mainCategoryCards.length} {i18n.language === 'ms' ? 'kategori' : 'categories'}</Text>
+            </View>
+            {mainCategoryCards.length > 0 ? (
+              <View style={styles.categoryGrid}>
+                {mainCategoryCardsWithVisual.map((category, categoryIndex) => {
+                  return (
+                    <Pressable
+                      key={category.key}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setActiveCategory(category.key);
+                        pageScrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      style={({ pressed }) => [styles.mainCategoryCard, { backgroundColor: getCategoryCardColor(categoryIndex) }, pressed && styles.mainCategoryCardPressed]}
+                    >
+                      <View style={styles.mainCategoryIcon}>
+                        <Ionicons name={category.visual.icon as keyof typeof Ionicons.glyphMap} size={29} color={category.visual.tint} />
+                      </View>
+                      <Text style={styles.mainCategoryName} numberOfLines={2}>{getCategoryLabel(category.category, i18n.language)}</Text>
+                      <Text style={styles.mainCategoryCount}>{category.items.length} {i18n.language === 'ms' ? 'barang' : 'items'}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={styles.emptyState}>
+                <View style={styles.emptyIcon}><Ionicons name="search-outline" size={24} color="#8290A5" /></View>
+                <Text style={styles.emptyTitle}>No categories found</Text>
+                <Text style={styles.emptyText}>Try another search.</Text>
+              </View>
+            )}
+          </>
+        ) : (
+          <>
         {filteredItems.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIcon}><Ionicons name="search-outline" size={24} color="#8290A5" /></View>
@@ -353,8 +554,9 @@ export default function VendorItemScreen() {
                     <View style={styles.groupHeading}>
                       <Text style={styles.groupTitle}>{subgroup.heading}</Text>
                     </View>
+                    <View style={styles.subcategoryItemsCard}>
                     {subgroup.items.map((item, index) => (
-                  <Pressable key={`${group.heading}-${item.id}-${index}`} style={[styles.itemCard, index > 0 && styles.itemCardSpacing, item.stock <= 0 && styles.itemCardInactive]}>
+                  <Pressable key={`${group.heading}-${item.id}-${index}`} style={[styles.itemCard, styles.itemCardGrouped, index > 0 && styles.itemCardDivider, item.stock <= 0 && styles.itemCardInactive]}>
                     <View style={[styles.itemIcon, { backgroundColor: item.stock <= 0 ? '#E5E7EB' : item.background }]}>
                         <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={22} color={item.stock <= 0 ? '#9CA3AF' : item.tint} />
                     </View>
@@ -387,11 +589,14 @@ export default function VendorItemScreen() {
                     </View>
                   </Pressable>
                     ))}
+                    </View>
                   </View>
                 ))}
               </View>
             );
           })
+        )}
+          </>
         )}
         <View style={styles.bottomSpace} />
       </ScrollView>
@@ -403,7 +608,17 @@ export default function VendorItemScreen() {
             <View style={styles.cartHandle} />
             <View style={styles.cartHeader}>
               <View>
-                <Text style={styles.cartTitle}>Your cart</Text>
+                <View style={styles.cartTitleLine}>
+                  <Text style={styles.cartTitle}>Your cart</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="How to remove items"
+                    onPress={() => setCartInfoVisible(true)}
+                    style={styles.cartInfoButton}
+                  >
+                    <Ionicons name="information-circle-outline" size={19} color="#7B8798" />
+                  </Pressable>
+                </View>
                 <Text style={styles.cartSubtitle}>{cartCount} {cartCount === 1 ? 'item' : 'items'}</Text>
               </View>
               <Pressable onPress={() => setCartVisible(false)} style={styles.closeCartButton} accessibilityRole="button" accessibilityLabel="Close cart">
@@ -420,24 +635,13 @@ export default function VendorItemScreen() {
             ) : (
               <ScrollView style={styles.cartList} showsVerticalScrollIndicator={false}>
                 {cartItems.map((item, index) => (
-                  <View key={`${item.id}-cart-${index}`} style={styles.cartItemRow}>
-                    <View style={[styles.itemIcon, styles.cartItemIcon, { backgroundColor: item.background }]}>
-                      <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={20} color={item.tint} />
-                    </View>
-                    <View style={styles.cartItemInfo}>
-                      <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-                      <Text style={styles.itemDetail}>{formatPrice(item.price)} each</Text>
-                    </View>
-                    <View style={styles.quantityControl}>
-                      <Pressable onPress={() => updateCart(item.id, -1)} style={styles.quantityButton} accessibilityRole="button" accessibilityLabel={`Remove one ${item.name}`}>
-                        <Ionicons name="remove" size={16} color="#1769E0" />
-                      </Pressable>
-                      <Text style={styles.quantityText}>{cart[item.id]}</Text>
-                      <Pressable onPress={() => updateCart(item.id, 1)} disabled={cart[item.id] >= item.stock} style={[styles.quantityButton, cart[item.id] >= item.stock && styles.quantityButtonDisabled]} accessibilityRole="button" accessibilityLabel={`Add one ${item.name}`}>
-                        <Ionicons name="add" size={16} color="#1769E0" />
-                      </Pressable>
-                    </View>
-                  </View>
+                  <SwipeableCartItem
+                    key={`${item.id}-cart-${index}`}
+                    item={item}
+                    quantity={cart[item.id]}
+                    onUpdateQuantity={(change) => updateCart(item.id, change)}
+                    onRemove={() => updateCart(item.id, -cart[item.id])}
+                  />
                 ))}
               </ScrollView>
             )}
@@ -493,16 +697,39 @@ export default function VendorItemScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal visible={cartInfoVisible} animationType="fade" transparent onRequestClose={() => setCartInfoVisible(false)}>
+        <View style={styles.aidInfoBackdrop}>
+          <View style={styles.aidInfoCard}>
+            <View style={styles.aidInfoHeading}>
+              <View style={styles.aidInfoIcon}><Ionicons name="information-circle" size={23} color="#1769E0" /></View>
+              <Text style={styles.aidInfoTitle}>Remove items</Text>
+            </View>
+            <View style={styles.aidInfoRows}>
+              <View style={styles.aidInfoSection}>
+                <Text style={styles.aidInfoBody}>Swipe left on an item to reveal the Remove button.</Text>
+                <Text style={styles.aidInfoBody}>Your quantity controls remain available.</Text>
+              </View>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => setCartInfoVisible(false)} style={styles.aidInfoClose}>
+              <Text style={styles.aidInfoCloseText}>Tutup</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  safeArea: { flex: 1, backgroundColor: '#F8FAFC' },
   content: { paddingTop: 18, paddingBottom: 20 },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  titleLine: { minHeight: 36, flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  categoryBackButton: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: '#152746', fontSize: 30, fontWeight: '800', letterSpacing: -0.7 },
+  categoryPageTitle: { flex: 1, flexShrink: 1, fontSize: 23, lineHeight: 28, letterSpacing: -0.3 },
   addButton: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#1769E0', alignItems: 'center', justifyContent: 'center', shadowColor: '#1769E0', shadowOpacity: 0.2, shadowRadius: 9, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   cartBadge: { position: 'absolute', top: -5, right: -5, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, backgroundColor: '#F15B5D', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#F6F8FC' },
   cartBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
@@ -516,16 +743,25 @@ const styles = StyleSheet.create({
   categoryChipSelected: { backgroundColor: '#1769E0', borderColor: '#1769E0' },
   categoryText: { color: '#66758B', fontSize: 13, fontWeight: '600' },
   categoryTextSelected: { color: '#FFFFFF' },
-  aidInfoButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#F1F3F5', borderWidth: 1, borderColor: '#E2E5E9' },
+  aidInfoButton: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: 'transparent' },
+  aidInfoButtonPressed: { backgroundColor: '#E8EDF4' },
   listHeading: { marginTop: 24, marginBottom: 5, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { color: '#1B2C48', fontSize: 18, fontWeight: '700' },
   itemCount: { color: '#8491A4', fontSize: 12, fontWeight: '600' },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 13, marginTop: 10 },
+  mainCategoryCard: { width: '48.2%', minHeight: 166, padding: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: '#E8EDF4', position: 'relative', shadowColor: '#1E3A5F', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.045, shadowRadius: 8, elevation: 1 },
+  mainCategoryCardPressed: { opacity: 0.78 },
+  mainCategoryIcon: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.72)' },
+  mainCategoryName: { minHeight: 40, marginTop: 12, marginBottom: 22, color: '#1D2D48', fontSize: 14, fontWeight: '700', textAlign: 'center', textAlignVertical: 'center' },
+  mainCategoryCount: { position: 'absolute', bottom: 10, right: 10, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.78)', color: '#52627A', fontSize: 10, fontWeight: '700' },
   group: { marginTop: 15 },
-  groupHeading: { marginBottom: 9, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  groupTitle: { color: '#61718A', fontSize: 13, fontWeight: '700' },
+  groupHeading: { marginTop: 18, marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  groupTitle: { color: '#334155', fontSize: 16, fontWeight: '700' },
   itemCard: { minHeight: 91, padding: 13, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 17, borderWidth: 1, borderColor: '#EDF0F5' },
   itemCardInactive: { backgroundColor: '#F3F4F6', borderColor: '#E5E7EB' },
-  itemCardSpacing: { marginTop: 9 },
+  subcategoryItemsCard: { overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 17, borderWidth: 1, borderColor: '#E8EDF4', backgroundColor: '#FFFFFF' },
+  itemCardGrouped: { borderWidth: 0, borderRadius: 0 },
+  itemCardDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#CBD5E1' },
   itemIcon: { width: 50, height: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   itemInfo: { flex: 1, marginLeft: 12, minWidth: 0 },
   itemName: { color: '#1D2D48', fontSize: 14, fontWeight: '700' },
@@ -567,13 +803,18 @@ const styles = StyleSheet.create({
   cartSheet: { maxHeight: '82%', minHeight: 390, paddingTop: 10, paddingHorizontal: 22, paddingBottom: 22, backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   cartHandle: { width: 40, height: 4, marginBottom: 18, alignSelf: 'center', borderRadius: 2, backgroundColor: '#D8DEE8' },
   cartHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: '#EDF0F5' },
+  cartTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   cartTitle: { color: '#1B2C48', fontSize: 22, fontWeight: '800' },
+  cartInfoButton: { width: 26, height: 28, alignItems: 'center', justifyContent: 'center' },
   cartSubtitle: { marginTop: 3, color: '#8491A4', fontSize: 12 },
   closeCartButton: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#F1F4F8', alignItems: 'center', justifyContent: 'center' },
   cartEmpty: { flex: 1, minHeight: 210, alignItems: 'center', justifyContent: 'center' },
   cartEmptyIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: '#EDF2F8', alignItems: 'center', justifyContent: 'center' },
   cartList: { flexGrow: 0, marginTop: 4 },
-  cartItemRow: { minHeight: 76, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#F0F2F6' },
+  cartSwipeContainer: { minHeight: 76, position: 'relative', overflow: 'hidden' },
+  cartRemoveAction: { position: 'absolute', top: 0, right: 0, bottom: 0, width: 88, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: '#DC2626' },
+  cartRemoveText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
+  cartItemRow: { minHeight: 76, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#F0F2F6', backgroundColor: '#FFFFFF' },
   cartItemIcon: { width: 44, height: 44, borderRadius: 13 },
   cartItemInfo: { flex: 1, minWidth: 0, marginLeft: 11 },
   quantityControl: { flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 8 },
